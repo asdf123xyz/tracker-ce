@@ -94,6 +94,10 @@
 	* Added options in **`Config → General → File Manager`:** `Confirm all`, `Confirm delete`, `Never ask`. System folders are actively protected.
 	* Integrated the **File Viewer** directly into File Manager (**Button `View`** / **Enter**): opens any `.jpg`/`.jpeg` (`800 × 390` px) or text file (`.txt`, `.md`, `.json`, `.ini`, `.cfg`, `.log`, up to `128 KB` / `8,192` lines with `Up/Down/Jog` & `PgUp/PgDn`) from any folder, with sibling navigation (`Left/Right` / `<<` / `>>`). See [`docs/info_viewer.md`](docs/info_viewer.md).
 
+7. **`Shift` + Jog Wheel Track Scrolling in the Pattern Editor (Tracker & Tracker+)**
+	* With **`[Rec]`** off, holding **`[Shift]`** while turning the jog wheel moves the cursor from track to track instead of step to step. It moves one track per detent when turned slowly and speeds up when the wheel is spun faster, at half the rate of normal step scrolling. It also works during playback, like the left/right arrows.
+	* While `[Shift]` is held, the track mute buttons follow the cursor: scrolling across the track 8 / 9 boundary switches them between the tracks 1–8 and 9–16 pages without releasing `[Shift]`.
+
 ### Changed & Fixed
 
 * **Unified `/System/` SD Card Layout & Hidden `/.system/` Support (All 3 Devices)**:
