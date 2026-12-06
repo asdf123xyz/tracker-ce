@@ -1,0 +1,6 @@
+# WEAVE: macro-oscillator engine (engines/weave.cpp + engines/weave/*.h), built by the Makefile's
+# engines/*.psyn.args rule. Factory patches: make weave-presets (engines/weave.mk).
+--code-name "WEAVE" --display-name "Weave" --patch-folder "WEAVE"
+--type-id-wave 0 --type-id-play-tracker 0
+--default-voices 4 --max-voices 8 --output-channels 1 --renders-aux 0
+--has-sample-slots 0 --supports-idle-sleep 1 --has-voice-tick-idle 1 --has-randomize-patch 1

@@ -108,10 +108,10 @@ make mini       # -> build/TrackerMini_CE_1.0.0.ptf
 # Build reference .ptfx Sample Editor effects into editor-fx-sdk/build/System/Effects/:
 make ptfx
 
-# Build open-source .psyn synth (CHIP.psyn) and stage all factory + open-source .psyn plugins into build/System/Synths/:
+# Build open-source .psyn synths (CHIP.psyn, WEAVE.psyn) and stage all factory + open-source .psyn plugins into build/System/Synths/:
 make psyn
 
-# Or compile only the synth-plugin-sdk reference plugin (CHIP.psyn -> synth-plugin-sdk/build/):
+# Or compile only the synth-plugin-sdk plugins (CHIP.psyn, WEAVE.psyn -> synth-plugin-sdk/build/):
 make -C synth-plugin-sdk
 
 # Clean all build directories:

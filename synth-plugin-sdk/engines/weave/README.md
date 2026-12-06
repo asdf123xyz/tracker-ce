@@ -1,0 +1,124 @@
+# WEAVE — macro-oscillator synth with note-to-note carry-over
+
+`WEAVE.psyn` is a 60-model macro oscillator in the spirit of the Mutable Instruments Braids module
+and the Dirtywave M8 "MacroSynth": pick a **Model**, then shape it with two macro controls,
+**Timbre** and **Color**. All DSP is an original float implementation written for this SDK.
+
+Status: verified offline (`make -C synth-plugin-sdk weave-test`) and builds for the hardware, but
+**not yet auditioned on a device**.
+
+## Models
+
+| Group | Models |
+|---|---|
+| Plucked (19) | Pluck, Nylon, Steel, 12-String, Strum, Harp, Koto, Sitar, Banjo, Clav, Harpsichord, Dulcimer, Bass, Muted, Harmonic, Kalimba, Marimba, Tine, Synth Pluck |
+| Struck / percussion | Bell, Drum, Kick, Snare, Cymbal |
+| Bowed / blown | Bowed, Blown, Flute |
+| Analog-style | CSaw, Morph, Saw Square, Fold, Buzz, Square Sub, Saw Sub, Sync, Saw x3, Square x3, Triangle x3, Sine x3, Ring, Swarm, Comb, Toy |
+| Digital | Z Lowpass, Z Peak, Z Bandpass, Z Highpass, Vosim, Vowel, Harmonics, FM, Feedback FM, Chaos FM |
+| Wavetable | Wave Map, Wave Chord |
+| Noise | Noise, Twin Peaks, Clocked Noise, Cloud, Particle |
+
+On the plucked models **Timbre** is generally brightness / pick hardness and **Color** is the
+model's character control (decay, pick position, detune, buzz, body ...).
+
+## Carry-over: a hard first pluck, softer follow-up notes
+
+On a real string instrument (and on the M8/Braids plucked model) a note played while the previous
+one is still ringing does not start from silence. WEAVE reproduces that:
+
+* The **first** note of a phrase is a full, hard strike.
+* A note that **directly follows** another note of the same instrument on the same track takes
+  over the still-ringing sound of that note (sample-accurately, re-tuned to the new pitch) and adds
+  only a reduced new pluck on top.
+* Once the old note has died away (or after a rest), the next note is a hard strike again.
+
+| Parameter (`Voice` section) | What it does |
+|---|---|
+| `Carry` (0–100 %, default 75 %) | How much is carried. 0 % = every note is a fresh hard pluck. 100 % = a follow-up note is purely the old string re-tuned, with no new pluck while it is still audible. |
+| `Carry Mode` | `Off`: disabled. `Track` (default): only a note that immediately replaces the previous note carries over, i.e. consecutive notes on one track. `Ring`: any still-ringing released note of this instrument can be picked up, also after a rest. |
+| `Carry Glide` | Optional glide time from the old pitch to the new one for carried notes. |
+| `Strike` | Forces a hard strike with no carry-over (see below). |
+
+For sustained (non-struck) models carry-over makes follow-up notes continue the running oscillator,
+envelopes and filter instead of restarting them (legato).
+
+## Forcing the hard pluck from a pattern (like `TRG` on the M8)
+
+No special FX type is needed: **Macro 1 is mapped to `Strike`** in the default patch.
+
+* Put a **Macro 1** FX with any non-zero value on a step. If a note is on that step, the note is
+  played as a full hard strike without carry-over. If there is no note on that step, the note that
+  is currently sounding is struck again at its pitch.
+* The value sets how hard the strike is (higher = harder).
+* A strike fires whenever the value **changes to a new non-zero value**. The Tracker keeps a macro
+  FX value until it changes, so to strike on several steps either alternate between two values
+  (e.g. `60`, `61`, `60` ...) or put a Macro 1 `0` in between.
+
+## Other controls
+
+* **Modulation**: an attack/decay envelope and an LFO, each with amounts to Timbre, Color and
+  pitch (`Env > Pitch`, `Vibrato`), like the internal envelope of Braids.
+* **Amplifier**: ADSR. Struck models ring out by themselves; the ADSR mainly sets the release.
+* **Filter**: Off / Lowpass / Bandpass / Highpass with resonance and envelope amount.
+* **Shaper**: `Redux Bits` (bit reduction), `Degrade` (sample-rate reduction) and `Drive`.
+* Default macros: 1 Strike, 2 Timbre, 3 Color, 4 Carry, 5 Env Depth, 6 Filter Cutoff.
+
+## Factory patches
+
+69 patches ship in [`sd-card/System/Synths/Patches/WEAVE/`](../../../sd-card/System/Synths/Patches/WEAVE/)
+(on the SD card: `/System/Synths/Patches/WEAVE/`). Load them from the synth patch browser. The
+two-letter prefix groups them in the list:
+
+| Group | Patches |
+|---|---|
+| `PL` Plucked strings (19) | Classic Carry, Legato Lead, Every Note Hard, LoFi Tape Pluck, Campfire Nylon, Nylon Near Bridge, Steel Fingerstyle, Twelve Shimmer, Open Strum, Octave Strum, Glass Harp, Koto Garden, Sitar Drone, Porch Banjo, Funk Clav, Baroque Harpsi, Hammer Dulcimer, Palm Mute Chug, Chime Harmonics |
+| `BS` Basses (6) | Slap Bass, Upright Walk, Filter Saw, Square Sub, Fold Growl, FM Punch |
+| `KY` Keys & mallets (11) | Thumb Piano, Rosewood Marimba, Glass Marimba, Electric Tine, Barking Tine, Snap Pluck, Acid Pluck, Tubular Bell, Gamelan, FM Electric Piano, FM Glass Bell |
+| `DR` Drums (6) | Deep Kick, Hard Kick, Snare, Tuned Tom, Closed Hat, Ride |
+| `WD` Bowed & blown (4) | Solo Cello, Slow Strings, Clarinet, Breathy Flute |
+| `LD` Leads (6) | Sync Sweep, Morph Glide, Z Reso Sweep, Z Squelch, Ring Chime, Buzz Reed |
+| `PD` Pads (7) | Super Swarm, Fifth Saws, Sine Organ, Comb Sweep, Harmonic Glass, Wave Map Drift, Wave Chord |
+| `VX` Voices (2) | Vowel Choir, Vosim Talker |
+| `FX` Effects & noise (8) | Feedback Scream, Chaos Radio, Toy Glitch, Wind, Whistle Peaks, Bit Noise, Grain Cloud, Rain |
+
+Good starting points for the carry-over behaviour: `PL Classic Carry` (default 75 %),
+`PL Legato Lead` (100 % with glide), `PL Every Note Hard` (Carry Mode `Off`, for comparison) and
+`PL Glass Harp` (`Ring` mode, notes keep ringing across rests). All patches keep the default
+macros, so Macro 1 is always `Strike`.
+
+The patches are generated by [`../../tools/weave_presets.py`](../../tools/weave_presets.py);
+edit the table in that script and run:
+
+```bash
+make -C synth-plugin-sdk weave-presets
+```
+
+This rewrites the `.patch` files and checks each one: it has to load with the firmware's own
+patch decoder, match the plugin's parameter table and produce sound at a sane level. Add
+`WEAVE_PATCH_WAVS=<dir>` to also render every patch to a `.wav`. Like the engine itself, the
+patches have been checked offline but not yet tuned by ear on a device.
+
+## Limitations
+
+* Macros belong to the instrument, not to one track: if the same WEAVE instrument plays on several
+  tracks at once, a `Strike` applies to its most recent note.
+* The Tracker applies macro FX at audio-block granularity, so a `Strike` can land up to a few
+  milliseconds after its note; the engine handles both orders.
+* `Track` mode recognises "same track" by timing (a note that starts the moment another one of the
+  same instrument is released). Two tracks that hand over on exactly the same step look the same.
+
+## Offline test
+
+```bash
+make -C synth-plugin-sdk weave-test
+```
+
+```bash
+make -C synth-plugin-sdk weave-test WEAVE_ARGS="demo synth-plugin-sdk/build/weave-demo"
+```
+
+The second form also writes audition `.wav` files (one per plucked model, all models in sequence,
+and the carry / strike phrases). Sources: [`../weave.cpp`](../weave.cpp) (voice, parameters,
+carry logic), [`dsp.h`](dsp.h), [`strings.h`](strings.h), [`models.h`](models.h),
+[`host_test.cpp`](host_test.cpp).
