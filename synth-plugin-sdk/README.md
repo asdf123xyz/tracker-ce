@@ -16,9 +16,12 @@ synth-plugin-sdk/
 │   └── psyn_cpp_bridge.h       # C++20 bridge (PSYN_REGISTER_CPP_VOICE) for PolySynth/sdk/
 ├── tools/
 │   ├── psyn_builder.py         # Relocatable ELF -> .psyn binary packager
+│   ├── chip_presets.py         # Generates the CHIP factory patches (make chip-presets)
+│   ├── chip_patch_check.cpp    # Offline host check: loads + renders every CHIP factory patch
 │   └── psyn.ld                 # Linker script linked at 0x00000000 with --emit-relocs
 ├── engines/
 │   ├── chip.cpp                # Reference C++20 engine (CHIP / ChiptuneSynthVoice)
+│   ├── chip.mk                 # make chip-presets
 │   └── oxide.cpp               # Reference sample-slot C++20 engine (OXIDE / OxideSynthVoice)
 └── examples/
     └── simple_sine.c           # Reference pure C engine (PSYN_PLUGIN_ENTRY example)
@@ -73,6 +76,15 @@ Extra targets for an engine, such as a factory patch generator or an offline hos
 **SD Card Installation for `OXIDE.psyn`:**
 * Copy `synth-plugin-sdk/build/OXIDE.psyn` to `/Synths/OXIDE.psyn` (or `/System/Synths/OXIDE.psyn` on Tracker CE).
 * Place your `.wav` samples in `/System/Synths/Samples/OXIDE/` on Tracker CE (auto-created on boot because `PSYN_FLAG_HAS_SAMPLE_SLOTS` is set) or `/Samples/OXIDE/` on Polyend Synth, then load them via the **Tape Sample** slot.
+
+### `CHIP` Factory Patches
+[`sd-card/System/Synths/Patches/CHIP/`](../sd-card/System/Synths/Patches/CHIP/) holds 57 generated factory patches covering all 8 models (next to the hand-made stock patches), grouped by name prefix in the patch browser: `LD` leads, `BS` basses, `KY` keys & bells, `PD` pads, `AR` chord arps, `DR` drums, `FX` effects & noise. They are generated from the table in [`tools/chip_presets.py`](tools/chip_presets.py); to add or change one, edit the table and run:
+
+```bash
+make -C synth-plugin-sdk chip-presets
+```
+
+This regenerates the 57 `.patch` files (other patches in the folder are left alone) and checks each one on the build machine with the host compiler (no ARM toolchain needed): it has to load with the firmware's own patch decoder, match the engine's parameters and default macros, and play at a sane level through the real `.psyn` ABI. Add `CHIP_PATCH_WAVS=<dir>` to also render every patch to `<dir>/<name>.wav` for auditioning.
 
 ### Packaging with `tools/psyn_builder.py`
 [`tools/psyn_builder.py`](tools/psyn_builder.py) converts an ARM Cortex-M7 ELF (`-Wl,--emit-relocs -T tools/psyn.ld`) into a `.psyn` image with a 128-byte `PsynHeader`:
