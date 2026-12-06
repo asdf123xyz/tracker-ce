@@ -1,0 +1,9 @@
+# DRONE: stereo generative drone / pad engine, built by the Makefile's engines/*.psyn.args rule.
+# Each voice is a 6-partial oscillator bank, so polyphony is capped lower than CHIP.
+# The type ID is fixed (like CHIP's) rather than 0: runtime IDs are handed out from 100 in
+# file-name order, so an auto-assigned DRONE would renumber other auto-assigned engines
+# (e.g. OXIDE) and break projects that already reference them.
+--code-name "DRONE" --display-name "Drone" --patch-folder "DRONE"
+--type-id-wave 200 --type-id-play-tracker 200
+--default-voices 4 --max-voices 6 --output-channels 2 --renders-aux 0
+--has-sample-slots 0 --supports-idle-sleep 1 --has-voice-tick-idle 0 --has-randomize-patch 1

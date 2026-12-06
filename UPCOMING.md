@@ -14,23 +14,29 @@
 	* **100% Open-Source Firmware Link**: Moved the `PolySynth` host, `PolyDSP`, and Master FX (`Delay`, `Reverb`) to MIT-licensed source compilation with zero precompiled `.a` libraries linked into the firmware (only the prebuilt factory `.psyn` binaries in `synth/prebuilt/` remain under [`synth/prebuilt/LICENSE-PROPRIETARY.txt`](synth/prebuilt/LICENSE-PROPRIETARY.txt)).
 	* See [`docs/custom_synth_sdk.md`](docs/custom_synth_sdk.md) and [`synth-plugin-sdk/README.md`](synth-plugin-sdk/README.md).
 
-2. **Unified File Browser Across All Screens (All 3 Devices)**
+2. **`DRONE` Generative Drone & Pad Synth Engine (Tracker+ & Tracker Mini)**
+	* New open-source stereo `.psyn` engine for evolving dark soundscapes and retro sweeping synthwave pads: six free-running partials per voice arranged by `Structure` (`Unison`, `Octaves`, `Fifths`, `Major`, `Minor`, `Sus4`, `Harmonic`, `Subharm`, `Cluster`, `Metal`) with a sine > saw > square morph, independent random pitch drift and level evolution per partial, sub oscillator, coloured noise, drive, wavefolder, a swept multi-mode filter (`Sine`, `Triangle`, `Rise`, `Fall`, `Drift`, `Steps`), and built-in ensemble chorus + reverb with up to `60 s` decay.
+	* `Hold` keeps drones sounding after note off, and `Shift + Randomize Patch` rolls new dark or pad-style patches.
+	* Includes 18 factory patches in `/System/Synths/Patches/DRONE/`: 8 dark soundscapes (`DRK`), 2 generative drones (`GEN`), and 8 synthwave pads (`PAD`).
+	* See [`docs/drone_synth.md`](docs/drone_synth.md).
+
+3. **Unified File Browser Across All Screens (All 3 Devices)**
 	* Replaced the older single-folder file pickers with a unified folder-navigating browser across Project **`Open`** / **`Save As`**, **`.mod` / `.it` Import**, Instrument Effects **`Save .pti`**, Synth Patch **`Load`** / **`Save`**, Synth **Sample Slot** `.wav` selection, and Sample Editor **Effect Loader (`Load Effect...`), File Parameters & Effect Presets** (with direct switching out to other screens via hardware module buttons).
 	* See [`docs/global_file_browser.md`](docs/global_file_browser.md).
 
-3. **Per-Sample SD Streaming Controls & RAM Default in Sample Loader (All 3 Devices)**
+4. **Per-Sample SD Streaming Controls & RAM Default in Sample Loader (All 3 Devices)**
 	* **RAM by Default**: Newly imported samples now default to loading fully into **RAM** (`Mem: RAM`) rather than streaming automatically, giving you full control over when SD streaming is used.
 	* **Import Memory Mode Selector**: Added a memory mode button on the Sample Loader screen (`Mem: RAM` / `Mem: Auto` / `Mem: [S]`) to choose whether newly loaded samples go to RAM, auto-stream when `256 KB` or larger, or always stream when eligible.
 	* **Per-Instrument RAM / Stream Toggle**: Highlighting an existing instrument in the right-hand slot list changes the button to **`Mode: RAM`** or **`Mode: [S]`**, allowing you to switch individual instruments between RAM and SD streaming on the fly.
 	* **Crop & Stream**: Added an **`Import Stream`** option in the partial sample crop/import screen alongside `Import` and `Import Low quality`.
 
-4. **"Add to Empty Slot" in Sample Loader (All 3 Devices)**
+5. **"Add to Empty Slot" in Sample Loader (All 3 Devices)**
 	* Holding **`[Shift]`** while browsing files in the Sample Loader changes `Add` to **`Add to Empty Slot`** (or `Next Slot`), automatically picking the first empty instrument slot and importing the sample there.
 
-5. **38 New Chord Inversions in the `Chord` (`f`) Step FX (All 3 Devices)**
+6. **38 New Chord Inversions in the `Chord` (`f`) Step FX (All 3 Devices)**
 	* Expanded the **`Chord` (`f`)** effect from 30 to **68 chord voicings** by adding 38 inversions across major, minor, seventh, diminished, suspended, and `m7b5` chords.
 
-6. **Sample Editor - New Effects, Presets & Plugin SDK Additions (All 3 Devices)**
+7. **Sample Editor - New Effects, Presets & Plugin SDK Additions (All 3 Devices)**
 	* **`Transient Shaper`**: New Sample Editor effect (`transient_shaper.ptfx`) with `Attack` (`-100%` to `+100%`) and `Sustain` (`-100%` to `+100%`) controls for shaping drum hits and loops.
 	* **`Haas Effect`**: New stereo widener effect (`haas.ptfx`) that delays the Left or Right channel (`1–100 ms`) with a smooth tail fade-out.
 	* **`Sample Cross-Mod`**: New reference effect (`cross_mod.ptfx`) that layers, ring-modulates, FM-scrubs, amplitude-follows, or sidechains a sample against a secondary `.wav` file selected from the SD card.
@@ -41,53 +47,53 @@
 	* **Mono-to-Stereo Effect Support**: Applying a stereo effect plugin (such as `Haas Effect` or `Stereo Delay`) to a mono sample now automatically converts the instrument to stereo when the left and right channels differ.
 	* **Plugin SDK - File Pickers, Text Input & Secondary Audio**: `.ptfx` plugins can now declare input/output file parameters (`PTFX_PARAM_FILE` / `PTFX_PARAM_SAVE_FILE`), editable on-screen keyboard text parameters (`PTFX_PARAM_TEXT` via `host->get_text_param()`, up to 64 characters), dynamic generator lengths via `host->set_extra_samples()`, automatic secondary `.wav` decoding, and SD file I/O helpers. See [`docs/modular_effects_system.md`](docs/modular_effects_system.md).
 
-7. **Clearer `[m | V]` vs `[Fx1 | Fx2]` Pattern Editor View & Volume Lane `!OFF` (All 3 Devices)**
+8. **Clearer `[m | V]` vs `[Fx1 | Fx2]` Pattern Editor View & Volume Lane `!OFF` (All 3 Devices)**
 	* Empty step slots in the **`[m | V]`** pattern view now show dimmed **`m--`** and **`V--`** indicators instead of `---`, making it obvious at a glance whether you are viewing `[m | V]` or `[Fx1 | Fx2]`.
 	* **`!OFF` in the Dedicated Volume Lane**: Added **`!OFF`** as the leftmost value (before `0–100`) in the dedicated **`V--`** Volume lane (`[m | V]` view), allowing you to reset a sample track's volume back to its **Instrument Parameters** default volume directly from the Volume lane while keeping both `FX1` and `FX2` free.
 
-8. **Stereo Samples on Original Tracker (Original Tracker + All 3 Devices)**
+9. **Stereo Samples on Original Tracker (Original Tracker + All 3 Devices)**
 	* **Stereo Sample Support**: Original Tracker can now load, preview, record, edit, and stream stereo samples (up to ~22.3 seconds in the Sample Editor, with longer stereo samples streaming from the SD card).
 	* **Smarter Mono/Stereo Playback**: Mono samples now use only a single voice channel under the hood across all 3 devices, saving CPU for busy projects while keeping full stereo playback and effects for stereo samples.
 
-9. **USB Storage Mode & Stereo USB Audio (Original Tracker)**
+10. **USB Storage Mode & Stereo USB Audio (Original Tracker)**
 	* **USB Storage Mode**: Added USB Storage mode to Original Tracker so you can mount the SD card on your computer over USB, with playback and streaming pausing safely while connected.
 	* **2-in / 2-out USB Audio**: Added 44.1 kHz / 16-bit stereo USB Audio (`Off`, `Input (2 in)`, `Output (2 out)`, `In/Out (2 in, 2 out)`) so you can record from your computer or stream audio to your DAW over USB.
 
 > [!NOTE]  
 > **On Hardware Limitations:** The OG Tracker runs at 180 MHz with 16 MB of sample RAM. Heavy use of stereo samples, sample streaming, or USB audio streaming can max out the CPU and cause audio stuttering or UI lag. Since we managed to optimize the core of the system, we still decided to include these options so you can use them at your own discretion.
 
-10. **Sample Recorder Source Improvements (All 3 Devices)**
+11. **Sample Recorder Source Improvements (All 3 Devices)**
 	* **Clearer Mono & Stereo Input Choices**: Sample Recorder now lets you pick directly between **`Line In (L)`**, **`Line In (R)`**, **`Line In (M)`** (mono mixdown), **`Line In`** (stereo), **`Radio`** (mono), **`Mic`** / **`Mic LG`** / **`Mic HG`**, **`USB (M)`** (mono mixdown), and **`USB`** (stereo), with count-in metronome support when recording from USB and live monitoring restored when you stop recording.
 	* **Simplified Settings**: Removed the redundant `Config -> General -> Line in channel` option now that mono/stereo Line In selection is built directly into the Sample Recorder.
 
-11. **USB Serial Development Console & Fault Reporting (Tracker+ & Tracker Mini)**
+12. **USB Serial Development Console & Fault Reporting (Tracker+ & Tracker Mini)**
 	* Added an opt-in USB CDC serial console (`ENABLE_DEV_CONSOLE` when a `/.develop` file is present on the SD card) with host automation commands (`ping`, `storage on|off`, `flash <name>`, `reboot`, `help`) and a ring-buffered `ENABLE_LOG` build flag that preserves release optimization levels.
 	* With `ENABLE_DEV_CONSOLE`, CPU faults report `@fault pc=... lr=...` and a rough call chain over the serial console instead of freezing silently. See [`docs/developer_guide.md`](docs/developer_guide.md).
 
-12. **Pattern View Note Display Option (All 3 Devices)**
+13. **Pattern View Note Display Option (All 3 Devices)**
 	* Added **`Config → General → Note display`** to choose how notes are displayed in Pattern View: **`Original`** (`C4`, `C#4`, default) or **`Traditional`** (`C-4`, `C#4`).
 
-13. **Customizable Random Name Wordlists (All 3 Devices)**
+14. **Customizable Random Name Wordlists (All 3 Devices)**
 	* Moved the random name generator wordlists to `/System/Text/autoname_adjectives.txt` and `/System/Text/autoname_nouns.txt` on the microSD card (one word per line, with a built-in fallback list when the files are absent. Initial files provided in [`sd-card/System/Text/`](sd-card/System/Text/)), freeing some Flash space on Original Tracker and letting users customize their own wordlists.
 
-14. **Project Settings — Max Tracks (`4` / `8` / `12` / `16`) (All 3 Devices)**
+15. **Project Settings — Max Tracks (`4` / `8` / `12` / `16`) (All 3 Devices)**
 	* Added **`Config → Project Settings → Max tracks`** (`4`, `8`, `12`, or `16`, default `16`) stored per-project, enabling a retro 8-track (or focused 4/12-track) workflow across Pattern Editor, Song Editor (with wider columns), Performance Mode, Track Mixer & Limiter Sidechain, Audio Stem Export, and `.it` Export while non-destructively preserving and silencing hidden tracks internally.
 
-15. **Pattern Switching via Incoming MIDI Program Change (All 3 Devices)**
+16. **Pattern Switching via Incoming MIDI Program Change (All 3 Devices)**
 	* Added **`Config → MIDI → Program Change in`** (Off, USB, MIDI In jack, or both) and **`Config → MIDI → Program Change in ch.`** (`All` or channels `1–16`). Incoming MIDI Program Change messages (`0–127`) queue **Pattern `1–128`** for the next pattern boundary during playback, or switch immediately when stopped.
 
-16. **Standalone `.pti` Instrument Saving (All 3 Devices)**
+17. **Standalone `.pti` Instrument Saving (All 3 Devices)**
 	* Added a **`Save .pti`** button on the **Instrument Effects** screen (2nd page of Instrument Parameters), allowing you to export the active sample instrument with all the settings as a standalone `.pti` file anywhere on the SD card (defaulting to `/Instruments` via the unified file browser).
 
-17. **One-Click Synth Patch Randomizer (Tracker+ & Tracker Mini)**
+18. **One-Click Synth Patch Randomizer (Tracker+ & Tracker Mini)**
 	* **Instant `Shift + Init Patch` Randomization**: Holding **`[Shift]`** inside the **Synth Patch Editor** swaps Button 2 from **`Init / Patch`** to **`Randomize / Patch`**.
 	* **Engine-Owned Randomizer Hook**: Extended the Synth Engine SDK so all randomization logic can live inside the individual synth engine. Implemented curated patch randomizers across all bundled factory synths. See [`docs/custom_synth_sdk.md`](docs/custom_synth_sdk.md).
 
-18. **Offloading large texts to SD-Card & Secondary Font Offload (All 3 Devices)**
+19. **Offloading large texts to SD-Card & Secondary Font Offload (All 3 Devices)**
 	* Moved Config menu descriptions, Step FX help descriptions, and `Config → Info` text out of firmware Flash into human-readable files at `/System/Text/config_hints.txt`, `/System/Text/fx_hints.txt`, and `/System/info.txt` (rendered directly inline when highlighting `Info` in `Config`). Initial files provided in [`sd-card/System/`](sd-card/System/).
 	* Moved the secondary `"New"` (`Liberation Sans`) UI font out of firmware Flash into [`sd-card/System/Fonts/New.ptfont`](sd-card/System/Fonts/New.ptfont), keeping `"Original"` built-in as the fallback. Together, these offloads reclaim `~46.5–47.2 KB` of Flash across all 3 devices (bringing Original Tracker free Flash to `~143.8 KB`).
 
-19. **Dual-Pane File Manager & Built-In Image/Text Viewer (All 3 Devices)**
+20. **Dual-Pane File Manager & Built-In Image/Text Viewer (All 3 Devices)**
 	* Added a dedicated **2-pane File Manager** accessible from **`File → File Manager`** with independent left/right directory panes,
 	* Non-blocking folder copy, fast same-volume move, and recursive delete with progress bar, mid-operation **Cancel**, and collision prompts (**Overwrite / Skip / Rename / All: ON-OFF**).
 	* **Metadata-Aware Project & `.pti` Renaming**: Renaming, moving, or duplicating a Polyend Tracker project folder automatically updates the embedded project name/path and renaming a `.pti` instrument updates its embedded instrument name.
