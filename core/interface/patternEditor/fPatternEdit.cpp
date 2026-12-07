@@ -4742,8 +4742,17 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
 
         if (PTE->editParam == cPatternEditor::EditInstr)
         {
-            mtProject.values.lastUsedInstrument = pad;
+            // select the instrument the same way record mode does, without writing it
+            mtProject.values.lastUsedInstrument =
+              PTE->isSelectionOrCursorInMidiTracks()
+                ? MIDI_INSTRUMENTS_START_IDX + (pad % kMidiInstrumentsCount)
+                : pad;
             noteToPlay = sequencer.getSelectionFirstNote();
+
+            if (state == buttonPress)
+            {
+                PTE->showActualParamOnBar();
+            }
         }
 
         if (state == buttonPress)
