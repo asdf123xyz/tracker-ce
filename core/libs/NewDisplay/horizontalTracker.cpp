@@ -211,16 +211,18 @@ void cHorizontalTracker::update()
     visibleStepsCount = (tracks->popupMode & 2) ? 8 : 12;                // param short popup
     visibleStepsCount = (tracks->popupMode & 4) ? 5 : visibleStepsCount; // param long popup
 
-    if (displayMode > 0) // 1-2 parametry na step / 8 trackow
+    if (displayMode > 0) // 1 parametr / 16 trackow, 2 parametry / 8 trackow
     {
-        if (tracks->popupMode & 1)
-            visibleTracksCount = 4; // fill
-        else
-            visibleTracksCount = 8;
-
-        trackHight = (height - 7 - stepsNumbersHight) / 8;
         paramCount = (displayMode & 1) + ((displayMode & 2) >> 1) + ((displayMode & 4) >> 2) +
                      ((displayMode & 8) >> 3);
+        maxRows = (paramCount == 1) ? 16 : 8;
+
+        if (tracks->popupMode & 1)
+            visibleTracksCount = maxRows / 2; // fill
+        else
+            visibleTracksCount = maxRows;
+
+        trackHight = (height - 7 - stepsNumbersHight) / maxRows;
     }
     else // 4 parametry na step / 4 tracki
     {
@@ -229,6 +231,7 @@ void cHorizontalTracker::update()
         else
             visibleTracksCount = 4;
 
+        maxRows = 4;
         trackHight = (height - 7 - stepsNumbersHight) / 4;
         paramCount = 4;
     }
@@ -362,8 +365,7 @@ void cHorizontalTracker::lines()
         API_VERTEX2F(0, y);
         API_VERTEX2F(799, y);
     }
-    const uint8_t baseMaxRows = (displayMode > 0) ? 8 : 4;
-    if (visibleTracksCount > 0 && visibleTracksCount < baseMaxRows)
+    if (visibleTracksCount > 0 && visibleTracksCount < maxRows)
     {
         y = posY + stepsNumbersHight + trackHight * visibleTracksCount;
         API_VERTEX2F(0, y);
@@ -554,7 +556,7 @@ void cHorizontalTracker::selection()
         if (paramCount == 1 && ((1 << tracks->selectedParam) &
                                 displayMode)) // jesli jest na ekranie zaznaczony parametr
         {
-            for (uint8_t i = 0; i < 8; i++)
+            for (uint8_t i = 0; i < visibleTracksCount; i++)
             {
                 uint16_t SelPosY = select1_y + (trackHight * i) + (trackHight / 4);
                 if (SelPosY <= select2_y && SelPosY >= select1_y)
@@ -569,7 +571,7 @@ void cHorizontalTracker::selection()
             uint8_t param = whichParamFromTwoSelected();
             uint8_t offset = param == 0 ? 2 : (trackHight / 2);
 
-            for (uint8_t i = 0; i < 8; i++)
+            for (uint8_t i = 0; i < visibleTracksCount; i++)
             {
                 uint16_t SelPosY = select1_y + offset + (trackHight * i);
                 if (SelPosY <= select2_y && SelPosY >= select1_y)
@@ -581,7 +583,7 @@ void cHorizontalTracker::selection()
         }
         else if (paramCount == 4)
         {
-            for (uint8_t i = 0; i < 8; i++)
+            for (uint8_t i = 0; i < visibleTracksCount; i++)
             {
                 uint16_t SelPosY =
                   select1_y + (trackHight * i) + (trackHight / 4) * tracks->selectedParam + 2;

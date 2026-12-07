@@ -111,6 +111,7 @@ class cHorizontalTracker : public cDisplayControl
 
     uint8_t firstVisibleTrack;
     uint8_t visibleTracksCount;
+    uint8_t maxRows = 4; // tracks shown in this view mode (4 / 8 / 16)
 
     uint16_t trackHight;
     uint16_t stepWidth;

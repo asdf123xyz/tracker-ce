@@ -340,13 +340,37 @@ class cPatternEditor : public ModuleBase
 
     //-------------------------------------------------------
     // pojedyncze parametry / 8 trackow
-    uint8_t patternViewMode = 0; // przechowuje bitowo pokazywane parametry dla 8 trackow
+    uint8_t patternViewMode = 0; // bitmask of shown params: 1 -> 16 tracks, 2 -> 8 tracks
     uint8_t patternViewChanged = 0;
     uint8_t selectedParams[2];
     uint8_t patternButtonReleaseActive = 0;
 
+    // Zoomed-out view (16 tracks / 1 parameter or 8 tracks / 2 parameters) restored by
+    // double-tapping Pattern; note + instrument until another zoomed-out view is used.
+    static constexpr uint8_t kDefaultZoomedViewMode = (1 << EditNote) | (1 << EditInstr);
+    uint8_t lastZoomedViewMode = kDefaultZoomedViewMode;
+
     void setPatternViewMode(uint8_t param);
     void changePatternViewMode(uint8_t param);
+    void toggleZoomedView();
+
+    //--------------------------------------------------------
+    // Pattern button as a navigation modifier
+    static constexpr uint32_t kPatternDoubleTapMs = 400;
+    static constexpr int8_t kTrackJump = 4;
+    static constexpr int16_t kPageSteps = 16;
+
+    bool patternUsedAsModifier = false;
+    bool patternTapPending = false;
+    elapsedMillis patternTapTimer;
+
+    void markPatternUsedAsModifier() { patternUsedAsModifier = true; }
+    uint8_t visibleTrackColumns();
+    void scrollVisibleTracks(int8_t delta);
+    void jumpTracks(int8_t delta);
+    void jumpToTrackEdge(int8_t direction);
+    void scrollTracksByEncoder(int16_t value);
+    void pageSteps(int8_t direction);
 
     //--------------------------------------------------------
     // powiekszona funkcjolanosc przyciskow pod ekranem - 2 strony

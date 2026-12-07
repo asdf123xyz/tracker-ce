@@ -314,6 +314,7 @@ void cPatternEditor::start(uint32_t options)
 
     moduleRefresh = 1;
     patternButtonReleaseActive = 0;
+    patternTapPending = false;
 
     undoRedoButtonReleaseBlocker = 1;
 
@@ -397,7 +398,12 @@ void cPatternEditor::hideControlsUnderMiniMenu()
     int trackStart = trackerPattern.firstVisibleTrack + 1;
     int trackEnd = 3;
 
-    if (patternViewMode > 0)
+    if (visibleTrackColumns() > 8) // 16-track view
+    {
+        trackStart = 4;
+        trackEnd = 12;
+    }
+    else if (patternViewMode > 0)
     {
         trackStart = 2;
         trackEnd = 6;
@@ -996,11 +1002,18 @@ void cPatternEditor::onMaxTracksChanged(uint8_t maxTracks)
 }
 
 // focusowanie trackow na kursorze, jesli jest poza ekranem
+// 4 tracks with all parameters, 8 tracks with two parameters, 16 tracks with one parameter.
+uint8_t cPatternEditor::visibleTrackColumns()
+{
+    const int paramCount = __builtin_popcount(patternViewMode & 0x0F);
+    const int columnCounts = paramCount == 0 ? 4 : (paramCount == 1 ? 16 : 8);
+    return std::min<int>(columnCounts, getProjectMaxTracks());
+}
+
 void cPatternEditor::focusOnActual()
 {
     const int maxTracks = getProjectMaxTracks();
-    const int columnCounts = patternViewMode > 0 ? 8 : 4;
-    const int visibleCols = std::min<int>(columnCounts, maxTracks);
+    const int visibleCols = visibleTrackColumns();
 
     if (trackerPattern.actualTrack >= trackerPattern.firstVisibleTrack + visibleCols)
     {
@@ -2074,7 +2087,8 @@ void functEncoder(int16_t value)
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        PTE->changeActualPattern(value);
+        PTE->markPatternUsedAsModifier();
+        PTE->scrollTracksByEncoder(value);
         return;
     }
 
@@ -2216,14 +2230,8 @@ static void functLeft()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        if (sequencer.isPlay())
-        {
-            sequencer.sequencialSwitch_changeNextPattern(-1);
-        }
-        else
-        {
-            PTE->changeActualPattern(-1);
-        }
+        PTE->markPatternUsedAsModifier();
+        PTE->jumpTracks(-cPatternEditor::kTrackJump);
         return;
     }
 
@@ -2266,14 +2274,8 @@ static void functRight()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        if (sequencer.isPlay())
-        {
-            sequencer.sequencialSwitch_changeNextPattern(1);
-        }
-        else
-        {
-            PTE->changeActualPattern(1);
-        }
+        PTE->markPatternUsedAsModifier();
+        PTE->jumpTracks(cPatternEditor::kTrackJump);
         return;
     }
 
@@ -2306,7 +2308,9 @@ static void functUp()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        PTE->changeActualPattern(1);
+        // jump to the last tracks
+        PTE->markPatternUsedAsModifier();
+        PTE->jumpToTrackEdge(1);
         return;
     }
 
@@ -2340,7 +2344,9 @@ static void functDown()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        PTE->changeActualPattern(-1);
+        // jump to the first tracks
+        PTE->markPatternUsedAsModifier();
+        PTE->jumpToTrackEdge(-1);
         return;
     }
 
@@ -2908,18 +2914,36 @@ static void functPattern(uint8_t state)
         }
 
         PTE->cancelPopups();
-    }
-    else if (state == buttonRelease && PTE->patternButtonReleaseActive)
-    {
-        PTE->setPatternViewMode(0);
-        if (sequencer.sequencialSwitch_GetNext() > 0)
-        {
-            sequencer.sequencialSwitch_SetReady();
-        }
+        PTE->patternUsedAsModifier = false;
     }
     else if (state == buttonRelease)
     {
+        // A tap is a press/release that wasn't combined with another control. The
+        // first release after entering the module belongs to the press that opened it.
+        bool isTap = PTE->patternButtonReleaseActive && !PTE->patternUsedAsModifier &&
+                     !PTE->patternViewChanged;
+
+        PTE->patternViewChanged = 0;
+        PTE->selectedParams[0] = 0;
+        PTE->selectedParams[1] = 0;
         PTE->patternButtonReleaseActive = 1;
+
+        if (isTap && PTE->patternTapPending &&
+            PTE->patternTapTimer <= cPatternEditor::kPatternDoubleTapMs)
+        {
+            PTE->patternTapPending = false;
+            PTE->toggleZoomedView();
+        }
+        else if (isTap)
+        {
+            PTE->patternTapPending = true;
+            PTE->patternTapTimer = 0;
+        }
+        else
+        {
+            PTE->patternTapPending = false;
+        }
+
         if (sequencer.sequencialSwitch_GetNext() > 0)
         {
             sequencer.sequencialSwitch_SetReady();
@@ -3083,6 +3107,11 @@ static void functInsertHome(uint8_t state)
 
                 newFileManager.setActualPatternStructChanged();
             }
+            else
+            {
+                PTE->pageSteps(-1);
+                return;
+            }
         }
 
         PTE->refreshPattern();
@@ -3114,6 +3143,7 @@ static uint8_t getSelectedElement()
     }
     else if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
+        PTE->markPatternUsedAsModifier();
         return Sequencer::ELEMENTS_ALL_WITH_PREFERENCES;
     }
     else
@@ -3236,6 +3266,11 @@ static void functDeleteBackspace(uint8_t state)
             }
 
             newFileManager.setActualPatternStructChanged();
+        }
+        else if (!PTE->buttons->isButtonPressed(interfaceButtonShift))
+        {
+            PTE->pageSteps(1);
+            return;
         }
 
         PTE->refreshPattern();
@@ -4707,8 +4742,17 @@ static void functPads(uint8_t pad, uint8_t state, int16_t velo)
 
         if (PTE->editParam == cPatternEditor::EditInstr)
         {
-            mtProject.values.lastUsedInstrument = pad;
+            // select the instrument the same way record mode does, without writing it
+            mtProject.values.lastUsedInstrument =
+              PTE->isSelectionOrCursorInMidiTracks()
+                ? MIDI_INSTRUMENTS_START_IDX + (pad % kMidiInstrumentsCount)
+                : pad;
             noteToPlay = sequencer.getSelectionFirstNote();
+
+            if (state == buttonPress)
+            {
+                PTE->showActualParamOnBar();
+            }
         }
 
         if (state == buttonPress)
@@ -5123,6 +5167,7 @@ void cPatternEditor::setPatternViewMode(uint8_t param)
         PTE->patternViewMode |= (1 << (selectedParams[1] - 1));
 
     PTE->patternViewChanged = 1;
+    PTE->lastZoomedViewMode = PTE->patternViewMode;
     PTE->focusOnActual();
     display.setControlValue(PTE->patternControl, PTE->patternViewMode);
     display.refreshControl(PTE->patternControl);
@@ -5145,8 +5190,140 @@ void cPatternEditor::changePatternViewMode(uint8_t param)
     else
         return;
 
+    lastZoomedViewMode = patternViewMode;
     display.setControlValue(PTE->patternControl, PTE->patternViewMode);
     display.refreshControl(PTE->patternControl);
+}
+
+void cPatternEditor::toggleZoomedView()
+{
+    if (patternViewMode == 0)
+    {
+        patternViewMode =
+          lastZoomedViewMode != 0 ? lastZoomedViewMode : kDefaultZoomedViewMode;
+    }
+    else
+    {
+        lastZoomedViewMode = patternViewMode;
+        patternViewMode = 0;
+    }
+
+    focusOnActual();
+    display.setControlValue(patternControl, patternViewMode);
+    display.refreshControl(patternControl);
+}
+
+// Shift the visible tracks by delta (clamped to the pattern edges), keeping the cursor in
+// the same on-screen column.
+void cPatternEditor::scrollVisibleTracks(int8_t delta)
+{
+    const int maxTracks = getProjectMaxTracks();
+    const int maxFirstVisible = std::max<int>(0, maxTracks - visibleTrackColumns());
+
+    int newFirst = clamp<int>(trackerPattern.firstVisibleTrack + delta, 0, maxFirstVisible);
+    int applied = newFirst - trackerPattern.firstVisibleTrack;
+
+    trackerPattern.firstVisibleTrack = newFirst;
+    trackerPattern.actualTrack =
+      clamp<int>(trackerPattern.actualTrack + applied, 0, maxTracks - 1);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    lightUpPadBoard();
+    display.refreshControl(patternControl);
+}
+
+// Pattern + Up/Down: show the last (direction > 0) or first tracks. When every track is
+// already on screen (16-track view) the cursor jumps to the last/first track instead.
+void cPatternEditor::jumpToTrackEdge(int8_t direction)
+{
+    const int8_t delta = direction > 0 ? strTrackerPattern::kTrackCount
+                                       : -strTrackerPattern::kTrackCount;
+
+    if (visibleTrackColumns() >= getProjectMaxTracks())
+    {
+        jumpTracks(delta);
+    }
+    else
+    {
+        scrollVisibleTracks(delta);
+    }
+}
+
+// Move the cursor by delta tracks, stopping at the first/last track, and shift the view
+// along with it so the cursor keeps its on-screen column where possible.
+void cPatternEditor::jumpTracks(int8_t delta)
+{
+    const int maxTracks = getProjectMaxTracks();
+    const int maxFirstVisible = std::max<int>(0, maxTracks - visibleTrackColumns());
+
+    int newTrack = clamp<int>(trackerPattern.actualTrack + delta, 0, maxTracks - 1);
+    int applied = newTrack - trackerPattern.actualTrack;
+
+    trackerPattern.actualTrack = newTrack;
+    trackerPattern.firstVisibleTrack =
+      clamp<int>(trackerPattern.firstVisibleTrack + applied, 0, maxFirstVisible);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    lightUpPadBoard();
+    display.refreshControl(patternControl);
+}
+
+// Move the cursor across tracks with the jog wheel. The encoder's acceleration is kept, but
+// at a third of the vertical scrolling speed; a single detent still moves one track.
+void cPatternEditor::scrollTracksByEncoder(int16_t value)
+{
+    value = clamp<int>(value, -10, 10);
+    if (value == 0)
+    {
+        return;
+    }
+
+    int tracks = (abs(value) + 2) / 3;
+    tracks = value < 0 ? -tracks : tracks;
+
+    trackerPattern.actualTrack =
+      clamp<int>(trackerPattern.actualTrack + tracks, 0, getProjectMaxTracks() - 1);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    lightUpPadBoard();
+    display.refreshControl(patternControl);
+}
+
+// Page up (direction < 0) / page down (direction > 0) through the steps when not recording.
+void cPatternEditor::pageSteps(int8_t direction)
+{
+    if (!sequencer.isStop())
+    {
+        return; // cursor follows the playhead
+    }
+
+    trackerPattern.actualStep = clamp<int>(trackerPattern.actualStep + direction * kPageSteps,
+                                           0,
+                                           trackerPattern.patternLength - 1);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    refreshPattern();
+    lightUpPadBoard();
 }
 
 void cPatternEditor::refreshLastUsedInstrument()

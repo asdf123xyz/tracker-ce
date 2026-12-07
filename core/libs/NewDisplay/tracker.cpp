@@ -38,11 +38,12 @@ static uint8_t twoParamsOffsetSecond[4] = {
     50,
     50,
 };
+// one parameter per track = 16-track view (48 px columns)
 static uint8_t oneParamsOffset[4] = {
-    32,
-    37,
-    27,
-    27,
+    8,
+    13,
+    4,
+    4,
 };
 
 static const uint8_t fourParamsSelOffset[4] = {
@@ -85,16 +86,16 @@ static const uint8_t twoParamsSel2Width[4] = {
 };
 
 static const uint8_t oneParamsSelOffset[4] = {
-    24,
-    29,
-    19,
-    19,
+    2,
+    6,
+    1,
+    1,
 };
 static const uint8_t oneParamsSelWidth[4] = {
     40,
-    30,
-    50,
-    50,
+    32,
+    42,
+    42,
 };
 
 #else
@@ -312,14 +313,27 @@ void cTracker::update()
 #endif
 
     stepHight = height / 15;
+    dashAdvance = 11;
 
     if (displayMode > 0)
     {
-        tracksWidth = (800 - (rightOffset + leftOffset)) / 8;
-        columnsCount = (tracks->popupMode & 2) ? 6 : 8;
-        columnsCount = (tracks->popupMode & 4) ? 4 : columnsCount;
         paramCount = (displayMode & 1) + ((displayMode & 2) >> 1) + ((displayMode & 4) >> 2) +
                      ((displayMode & 8) >> 3);
+
+        if (paramCount == 1) // 16 tracks, row numbers only on the left
+        {
+            leftOffset = 1;
+            dashAdvance = 10;
+            tracksWidth = (800 - (rightOffset + leftOffset)) / 16;
+            columnsCount = (tracks->popupMode & 2) ? 12 : 16;
+            columnsCount = (tracks->popupMode & 4) ? 8 : columnsCount;
+        }
+        else
+        {
+            tracksWidth = (800 - (rightOffset + leftOffset)) / 8;
+            columnsCount = (tracks->popupMode & 2) ? 6 : 8;
+            columnsCount = (tracks->popupMode & 4) ? 4 : columnsCount;
+        }
     }
     else
     {
@@ -687,7 +701,7 @@ void cTracker::selection()
         if (paramCount == 1 && ((1 << tracks->selectedParam) &
                                 displayMode)) // jesli jest na ekranie zaznaczony parametr
         {
-            for (uint8_t i = 0; i < 8; i++)
+            for (uint8_t i = 0; i < columnsCount; i++)
             {
                 uint16_t SelPosX =
                   select1_x + oneParamsSelOffset[tracks->selectedParam] + (tracksWidth * i);
@@ -706,7 +720,7 @@ void cTracker::selection()
             uint8_t width = param == 0 ? twoParamsSel1Width[tracks->selectedParam]
                                        : twoParamsSel2Width[tracks->selectedParam];
 
-            for (uint8_t i = 0; i < 8; i++)
+            for (uint8_t i = 0; i < columnsCount; i++)
             {
                 uint16_t SelPosX = select1_x + offset + (tracksWidth * i);
                 if (SelPosX < select2_x && SelPosX > select1_x)
@@ -718,7 +732,7 @@ void cTracker::selection()
         }
         else if (paramCount == 4)
         {
-            for (uint8_t i = 0; i < 8; i++)
+            for (uint8_t i = 0; i < columnsCount; i++)
             {
                 uint16_t SelPosX =
                   select1_x + fourParamsSelOffset[tracks->selectedParam] + (tracksWidth * i);
@@ -873,7 +887,8 @@ void cTracker::drawRowNumbers(uint16_t* rowNumbers, bool showTrackEndLines)
     API_BEGIN(BITMAPS);
 
     // show right row number column only if it's not obstructed
-    uint8_t showRight = !((tracks->popupMode & 4) | (tracks->popupMode & 2));
+    // ... and not in the 16-track view, which uses that space for the tracks
+    uint8_t showRight = !((tracks->popupMode & 4) | (tracks->popupMode & 2)) && paramCount != 1;
     bool hexMode = isStyleSet(controlStyleHexNumbers);
     bool startFrom1 = isStyleSet(controlStyleStartNumbersFrom1);
 
@@ -1335,7 +1350,7 @@ void cTracker::String2Bitmaps(int16_t x,
         // if(font == &fonts[0])
         if ((string[0] == '-' && string[1] == '-') || (string[1] == '-' && string[2] == '-'))
         {
-            x += 11; // font->data['8'];
+            x += dashAdvance; // font->data['8'];
         }
         else
         {
