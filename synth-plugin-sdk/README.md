@@ -48,6 +48,20 @@ make -C synth-plugin-sdk
 
 Output `.psyn` binaries are written to `build/` (`synth-plugin-sdk/build/CHIP.psyn` and `synth-plugin-sdk/build/OXIDE.psyn`).
 
+### Adding an Engine
+
+An engine in `engines/` builds without editing the `Makefile`: next to `engines/<name>.cpp` (and any headers in `engines/<name>/`), add `engines/<name>.psyn.args` with its [`psyn_builder.py`](tools/psyn_builder.py) options. `make -C synth-plugin-sdk` then builds `build/<NAME>.psyn`, and `make psyn` at the repository root bundles it with the others. Engines added on separate branches therefore do not conflict in the `Makefile`.
+
+```text
+# engines/mysyn.psyn.args: psyn_builder.py options (shell quoting; no --elf / --out)
+--code-name "MYSYN" --display-name "My Synth" --patch-folder "MYSYN"
+--type-id-wave 0 --type-id-play-tracker 0
+--default-voices 4 --max-voices 8 --output-channels 2 --renders-aux 0
+--has-sample-slots 0 --supports-idle-sleep 1 --has-voice-tick-idle 0 --has-randomize-patch 1
+```
+
+Extra targets for an engine, such as a factory patch generator or an offline host test, go in `engines/<name>.mk`, which the `Makefile` reads too (declare them `.PHONY` there). Ship factory patches in `sd-card/System/Synths/Patches/<patch_folder>/`.
+
 ### Reference Sample-Slot Engine: `OXIDE` (`OXIDE.psyn`)
 [`engines/oxide.cpp`](engines/oxide.cpp) is a stereo C++20 `CustomSynthVoice` reference engine packaged with `--has-sample-slots 1`, demonstrating:
 * 1 `SampleSlot` (`Tape Sample`) with safe bounds checking and an internal dark-pad fallback when no `.wav` is loaded
