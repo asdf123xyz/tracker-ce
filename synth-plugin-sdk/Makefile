@@ -16,6 +16,30 @@ CXX           := $(TOOLCHAIN)g++
 PYTHON        ?= python3
 BUILD_DIR     ?= $(SDK_DIR)/build
 
+# Engines described by engines/<name>.psyn.args are built without editing this file, so
+# engines added on separate branches do not conflict here. The args file holds the
+# psyn_builder.py options (shell quoting, any number per line, # comment lines; no
+# --elf/--out). The engine is built from engines/<name>.cpp (plus engines/<name>/*.h)
+# into <NAME>.psyn. Extra targets for an engine (preset generators, host tests) go in
+# engines/<name>.mk, read here: use the compiler flags below only inside recipes.
+PSYN_AUTO_NAMES := $(patsubst $(SDK_DIR)/engines/%.psyn.args,%,$(wildcard $(SDK_DIR)/engines/*.psyn.args))
+PSYN_DEPS       := $(SDK_DIR)/include/psyn/psyn_plugin.h $(SDK_DIR)/include/psyn/psyn_cpp_bridge.h $(SDK_DIR)/tools/psyn.ld
+
+define PSYN_AUTO_RULE
+$$(BUILD_DIR)/$(2).elf: $$(SDK_DIR)/engines/$(1).cpp $$(wildcard $$(SDK_DIR)/engines/$(1)/*.h) $$(PSYN_DEPS)
+	@mkdir -p $$(BUILD_DIR)
+	$$(CXX) $$(CXXFLAGS) -I$$(SDK_DIR)/engines $$< $$(LDFLAGS) -o $$@
+
+$$(BUILD_DIR)/$(2).psyn: $$(BUILD_DIR)/$(2).elf $$(SDK_DIR)/engines/$(1).psyn.args $$(SDK_DIR)/tools/psyn_builder.py
+	grep -v '^[[:space:]]*#' $$(SDK_DIR)/engines/$(1).psyn.args | \
+		xargs $$(PYTHON) $$(SDK_DIR)/tools/psyn_builder.py --elf $$< --out $$@
+
+all: $$(BUILD_DIR)/$(2).psyn
+endef
+$(foreach n,$(PSYN_AUTO_NAMES),$(eval $(call PSYN_AUTO_RULE,$(n),$(shell echo '$(n)' | tr a-z A-Z))))
+-include $(wildcard $(SDK_DIR)/engines/*.mk)
+.DEFAULT_GOAL := all
+
 CXXFLAGS      := -std=c++20 -includecstdint -felide-constructors -Wno-psabi \
                  -fno-exceptions -fno-rtti -fno-use-cxa-atexit -fno-threadsafe-statics \
                  -fcheck-new -Wall -Wextra -fno-builtin -fno-common \

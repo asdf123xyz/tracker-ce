@@ -235,6 +235,8 @@ python3 synth-plugin-sdk/tools/psyn_builder.py \
 > [!TIP]
 > Always set `--type-id-wave 0` and `--type-id-play-tracker 0` for new third-party engines (`PsynLoader` hashes `code_name` into a deterministic runtime `InstrumentTypeId` `0x100+` that never collides with factory IDs), pass `--supports-idle-sleep 1` whenever your voice implements `isActive()` (plus `--has-voice-tick-idle 1` if it also overrides `tickIdle()`; see [Section 10.5](#10-real-time-audio-cpu--memory-guidelines)), and pass `--has-randomize-patch 1` if your engine implements `static void randomizePatch(Patch&, uint32_t)` (C++) or `randomize_patch(void* host_patch, uint32_t seed)` (C) to enable **`Shift + Randomize Patch`** in the Synth Patch Editor.
 
+For an engine kept in this repository, put the source in `synth-plugin-sdk/engines/<name>.cpp` and the options above (without `--elf` / `--out`) in `synth-plugin-sdk/engines/<name>.psyn.args`; `make -C synth-plugin-sdk` builds it as `<NAME>.psyn` without any `Makefile` changes (see [Adding an Engine](../synth-plugin-sdk/README.md#adding-an-engine)).
+
 ### Step 3: Deploy onto SD Card
 Copy the `.psyn` binary to `/System/Synths/MYSYN.psyn` and any preset patches to `/System/Synths/Patches/MYSYN/*.patch`. Reboot or re-enter the Synth menu — your new engine appears automatically in the Synth model selector (`SynthEditor`).
 
