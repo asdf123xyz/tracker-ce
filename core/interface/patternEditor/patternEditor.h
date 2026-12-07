@@ -345,8 +345,30 @@ class cPatternEditor : public ModuleBase
     uint8_t selectedParams[2];
     uint8_t patternButtonReleaseActive = 0;
 
+    // Note + instrument, the 8-track view restored by double-tapping Pattern
+    // until another 8-track view is used.
+    static constexpr uint8_t kDefaultEightTrackViewMode = (1 << EditNote) | (1 << EditInstr);
+    uint8_t lastEightTrackViewMode = kDefaultEightTrackViewMode;
+
     void setPatternViewMode(uint8_t param);
     void changePatternViewMode(uint8_t param);
+    void toggleEightTrackView();
+
+    //--------------------------------------------------------
+    // Pattern button as a navigation modifier
+    static constexpr uint32_t kPatternDoubleTapMs = 400;
+    static constexpr int8_t kTrackJump = 4;
+    static constexpr int16_t kPageSteps = 16;
+
+    bool patternUsedAsModifier = false;
+    bool patternTapPending = false;
+    elapsedMillis patternTapTimer;
+
+    void markPatternUsedAsModifier() { patternUsedAsModifier = true; }
+    void scrollVisibleTracks(int8_t delta);
+    void jumpTracks(int8_t delta);
+    void scrollTracksByEncoder(int16_t value);
+    void pageSteps(int8_t direction);
 
     //--------------------------------------------------------
     // powiekszona funkcjolanosc przyciskow pod ekranem - 2 strony

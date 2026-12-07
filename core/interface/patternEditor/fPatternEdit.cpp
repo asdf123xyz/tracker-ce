@@ -314,6 +314,7 @@ void cPatternEditor::start(uint32_t options)
 
     moduleRefresh = 1;
     patternButtonReleaseActive = 0;
+    patternTapPending = false;
 
     undoRedoButtonReleaseBlocker = 1;
 
@@ -2074,7 +2075,8 @@ void functEncoder(int16_t value)
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        PTE->changeActualPattern(value);
+        PTE->markPatternUsedAsModifier();
+        PTE->scrollTracksByEncoder(value);
         return;
     }
 
@@ -2216,14 +2218,8 @@ static void functLeft()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        if (sequencer.isPlay())
-        {
-            sequencer.sequencialSwitch_changeNextPattern(-1);
-        }
-        else
-        {
-            PTE->changeActualPattern(-1);
-        }
+        PTE->markPatternUsedAsModifier();
+        PTE->jumpTracks(-cPatternEditor::kTrackJump);
         return;
     }
 
@@ -2266,14 +2262,8 @@ static void functRight()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        if (sequencer.isPlay())
-        {
-            sequencer.sequencialSwitch_changeNextPattern(1);
-        }
-        else
-        {
-            PTE->changeActualPattern(1);
-        }
+        PTE->markPatternUsedAsModifier();
+        PTE->jumpTracks(cPatternEditor::kTrackJump);
         return;
     }
 
@@ -2306,7 +2296,9 @@ static void functUp()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        PTE->changeActualPattern(1);
+        // jump to the last tracks
+        PTE->markPatternUsedAsModifier();
+        PTE->scrollVisibleTracks(kAllTracks);
         return;
     }
 
@@ -2340,7 +2332,9 @@ static void functDown()
 
     if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
-        PTE->changeActualPattern(-1);
+        // jump to the first tracks
+        PTE->markPatternUsedAsModifier();
+        PTE->scrollVisibleTracks(-kAllTracks);
         return;
     }
 
@@ -2908,18 +2902,36 @@ static void functPattern(uint8_t state)
         }
 
         PTE->cancelPopups();
-    }
-    else if (state == buttonRelease && PTE->patternButtonReleaseActive)
-    {
-        PTE->setPatternViewMode(0);
-        if (sequencer.sequencialSwitch_GetNext() > 0)
-        {
-            sequencer.sequencialSwitch_SetReady();
-        }
+        PTE->patternUsedAsModifier = false;
     }
     else if (state == buttonRelease)
     {
+        // A tap is a press/release that wasn't combined with another control. The
+        // first release after entering the module belongs to the press that opened it.
+        bool isTap = PTE->patternButtonReleaseActive && !PTE->patternUsedAsModifier &&
+                     !PTE->patternViewChanged;
+
+        PTE->patternViewChanged = 0;
+        PTE->selectedParams[0] = 0;
+        PTE->selectedParams[1] = 0;
         PTE->patternButtonReleaseActive = 1;
+
+        if (isTap && PTE->patternTapPending &&
+            PTE->patternTapTimer <= cPatternEditor::kPatternDoubleTapMs)
+        {
+            PTE->patternTapPending = false;
+            PTE->toggleEightTrackView();
+        }
+        else if (isTap)
+        {
+            PTE->patternTapPending = true;
+            PTE->patternTapTimer = 0;
+        }
+        else
+        {
+            PTE->patternTapPending = false;
+        }
+
         if (sequencer.sequencialSwitch_GetNext() > 0)
         {
             sequencer.sequencialSwitch_SetReady();
@@ -3083,6 +3095,11 @@ static void functInsertHome(uint8_t state)
 
                 newFileManager.setActualPatternStructChanged();
             }
+            else
+            {
+                PTE->pageSteps(-1);
+                return;
+            }
         }
 
         PTE->refreshPattern();
@@ -3114,6 +3131,7 @@ static uint8_t getSelectedElement()
     }
     else if (PTE->buttons->isButtonPressed(interfaceButtonPattern))
     {
+        PTE->markPatternUsedAsModifier();
         return Sequencer::ELEMENTS_ALL_WITH_PREFERENCES;
     }
     else
@@ -3236,6 +3254,11 @@ static void functDeleteBackspace(uint8_t state)
             }
 
             newFileManager.setActualPatternStructChanged();
+        }
+        else if (!PTE->buttons->isButtonPressed(interfaceButtonShift))
+        {
+            PTE->pageSteps(1);
+            return;
         }
 
         PTE->refreshPattern();
@@ -5123,6 +5146,7 @@ void cPatternEditor::setPatternViewMode(uint8_t param)
         PTE->patternViewMode |= (1 << (selectedParams[1] - 1));
 
     PTE->patternViewChanged = 1;
+    PTE->lastEightTrackViewMode = PTE->patternViewMode;
     PTE->focusOnActual();
     display.setControlValue(PTE->patternControl, PTE->patternViewMode);
     display.refreshControl(PTE->patternControl);
@@ -5145,8 +5169,121 @@ void cPatternEditor::changePatternViewMode(uint8_t param)
     else
         return;
 
+    lastEightTrackViewMode = patternViewMode;
     display.setControlValue(PTE->patternControl, PTE->patternViewMode);
     display.refreshControl(PTE->patternControl);
+}
+
+void cPatternEditor::toggleEightTrackView()
+{
+    if (patternViewMode == 0)
+    {
+        patternViewMode =
+          lastEightTrackViewMode != 0 ? lastEightTrackViewMode : kDefaultEightTrackViewMode;
+    }
+    else
+    {
+        lastEightTrackViewMode = patternViewMode;
+        patternViewMode = 0;
+    }
+
+    focusOnActual();
+    display.setControlValue(patternControl, patternViewMode);
+    display.refreshControl(patternControl);
+}
+
+// Shift the visible tracks by delta (clamped to the pattern edges), keeping the cursor in
+// the same on-screen column.
+void cPatternEditor::scrollVisibleTracks(int8_t delta)
+{
+    int columnCounts = patternViewMode > 0 ? 8 : 4;
+
+    int newFirst =
+      clamp<int>(trackerPattern.firstVisibleTrack + delta, 0, kAllTracks - columnCounts);
+    int applied = newFirst - trackerPattern.firstVisibleTrack;
+
+    trackerPattern.firstVisibleTrack = newFirst;
+    trackerPattern.actualTrack =
+      clamp<int>(trackerPattern.actualTrack + applied, 0, kAllTracks - 1);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    lightUpPadBoard();
+    display.refreshControl(patternControl);
+}
+
+// Move the cursor by delta tracks, stopping at the first/last track, and shift the view
+// along with it so the cursor keeps its on-screen column where possible.
+void cPatternEditor::jumpTracks(int8_t delta)
+{
+    int columnCounts = patternViewMode > 0 ? 8 : 4;
+
+    int newTrack = clamp<int>(trackerPattern.actualTrack + delta, 0, kAllTracks - 1);
+    int applied = newTrack - trackerPattern.actualTrack;
+
+    trackerPattern.actualTrack = newTrack;
+    trackerPattern.firstVisibleTrack = clamp<int>(
+      trackerPattern.firstVisibleTrack + applied, 0, kAllTracks - columnCounts);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    lightUpPadBoard();
+    display.refreshControl(patternControl);
+}
+
+// Move the cursor across tracks with the jog wheel. The encoder's acceleration is kept, but
+// at a third of the vertical scrolling speed; a single detent still moves one track.
+void cPatternEditor::scrollTracksByEncoder(int16_t value)
+{
+    value = clamp<int>(value, -10, 10);
+    if (value == 0)
+    {
+        return;
+    }
+
+    int tracks = (abs(value) + 2) / 3;
+    tracks = value < 0 ? -tracks : tracks;
+
+    trackerPattern.actualTrack = clamp<int>(trackerPattern.actualTrack + tracks, 0, kAllTracks - 1);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    lightUpPadBoard();
+    display.refreshControl(patternControl);
+}
+
+// Page up (direction < 0) / page down (direction > 0) through the steps when not recording.
+void cPatternEditor::pageSteps(int8_t direction)
+{
+    if (!sequencer.isStop())
+    {
+        return; // cursor follows the playhead
+    }
+
+    trackerPattern.actualStep = clamp<int>(trackerPattern.actualStep + direction * kPageSteps,
+                                           0,
+                                           trackerPattern.patternLength - 1);
+
+    trackerPattern.selectState = 1;
+    trackerPattern.selectColumn = 0;
+    isSelectingNow = 0;
+
+    focusOnActual();
+    showFxInfo();
+    refreshPattern();
+    lightUpPadBoard();
 }
 
 void cPatternEditor::refreshLastUsedInstrument()
