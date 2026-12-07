@@ -43,28 +43,28 @@ one is still ringing does not start from silence. WEAVE reproduces that:
 For sustained (non-struck) models carry-over makes follow-up notes continue the running oscillator,
 envelopes and filter instead of restarting them (legato).
 
-## Crunch: velocity distortion that carries into the next note
+## Crunch: distortion that carries into the next note
 
 `Crunch` is an amp-style distortion after the oscillator (low end tightened before the clipper,
 slightly asymmetric clipping, speaker-style roll-off after it). How hard each note drives it is
 called its **heat**:
 
-* **Heat comes from velocity.** Notes below `Crunch Knee` stay clean. Above it, `Vel > Crunch`
-  adds heat up to full crunch at velocity 127. `Crunch` sets a base amount every note gets.
+* **Heat comes from the `Crunch` parameter, not from velocity.** Velocity stays the note's volume,
+  so a quiet note can crunch and a loud note can ring clean. To crunch single notes from a
+  pattern, put `Crunch` on a macro (the crunch patches use Macro 6) and give those steps a macro
+  FX. The Tracker keeps a macro FX value until it changes, so end the hit with a `0` (or `!OFF`)
+  on the next step; the heat then carries over and cools as described below. The
+  per-voice `Velocity` system macro can still be routed to `Crunch` if a patch wants it (none do).
 * **Heat carries over.** The next note of the instrument starts with the heat of the previous note
-  (scaled by `Crunch Carry`) and cools down to its own heat over `Crunch Cool`. A soft note right
-  after a hard, crunchy one is still gritty and then clears up. This also works with a single
-  voice, after a `Strike` and with `Carry Mode` `Off`: the amp's heat is not the string.
+  (scaled by `Crunch Carry`) and cools down to its own heat over `Crunch Cool`. A clean note right
+  after a crunchy one is still gritty and then clears up. This also works with a single voice,
+  after a `Strike` and with `Carry Mode` `Off`: the amp's heat is not the string.
 * Clipping squashes the decay, so a crunched note also sustains longer, like a driven guitar amp.
-  The level is roughly matched (a full-crunch note is about +5 dB in the sustain).
-* Both routes from the Tracker work: note velocity (`Vel > Crunch`), and the `Crunch` parameter
-  itself through a macro or the per-voice `Velocity` system macro.
+  The level is roughly matched (a full-crunch note is about +2 to +5 dB in the sustain).
 
 | Parameter (`Crunch` section) | What it does |
 |---|---|
-| `Crunch` (default 0 %) | Base heat for every note. 0 % with `Vel > Crunch` at 0 % = no distortion stage at all. |
-| `Vel > Crunch` (default 0 %) | Heat added by velocity above the knee (smooth curve, full at velocity 127). |
-| `Crunch Knee` (default vel 76) | Velocity below which notes stay clean. |
+| `Crunch` (default 0 %) | Heat of the current note. 0 % = no distortion stage at all (apart from carried heat). |
 | `Crunch Carry` (default 60 %) | How much of the previous note's (higher) heat the next note inherits. |
 | `Crunch Cool` (default 1.5 s) | Time for inherited heat to cool back down to the note's own heat. |
 | `Crunch Tone` (default 50 %) | Roll-off after the clipper: dark (about 1.2 kHz) to open (about 14 kHz). |
@@ -95,7 +95,7 @@ No special FX type is needed: **Macro 1 is mapped to `Strike`** in the default p
 * **Amplifier**: ADSR. Struck models ring out by themselves; the ADSR mainly sets the release.
 * **Filter**: Off / Lowpass / Bandpass / Highpass with resonance and envelope amount.
 * **Shaper**: `Redux Bits` (bit reduction), `Degrade` (sample-rate reduction) and `Drive`.
-* **Crunch**: velocity distortion with carry-over, see above.
+* **Crunch**: amp distortion with carry-over, see above.
 * Default macros: 1 Strike, 2 Timbre, 3 Color, 4 Carry, 5 Env Depth, 6 Filter Cutoff.
 
 ## Factory patches
@@ -123,21 +123,23 @@ Good starting points for the carry-over behaviour: `PL Classic Carry` (default 7
 `PL Glass Harp` (`Ring` mode, notes keep ringing across rests). All patches keep Macro 1 as
 `Strike`.
 
-The crunch patches ring clean at low and normal velocity and distort when hit hard; play a hard
-note followed by soft ones to hear the crunch carry over and cool down. On these patches Macro 5
-is `Feedback` and Macro 6 is `Crunch` (the other patches keep the default macros):
+The crunch patches ring clean (or lightly driven) as they are and distort on steps with a
+**Macro 6** (`Crunch`) FX, at any velocity: the macro rests at 0 and a full value adds 70-100 %
+`Crunch`. Hit one note, set Macro 6 back to `0` on the next step and listen to the crunch carry
+over and cool down. On these patches Macro 5 is `Feedback` (the other patches keep the default
+macros):
 
 | Patch | Character |
 |---|---|
-| `PL Crunch Rhythm` | Steel string that rings long when played softly and crunches above about velocity 90. |
+| `PL Crunch Rhythm` | Steel string that rings long and clean; crunches hard where Macro 6 hits. |
 | `PL Hot Lead Bloom` | Always a little hot; held notes swell into feedback sustain, full carry with glide. |
-| `PL Power Chug` | Low, short and chuggy when soft (`Vel > Twang` 100 %), long and crunchy when hard. |
-| `PL Fuzz Twelve` | 12-string in `Ring` mode; the fuzz of a hard strum bleeds into the next notes. |
+| `PL Power Chug` | Low, short and chuggy when soft (`Vel > Twang` 100 %), long when loud; Macro 6 for the crunch. |
+| `PL Fuzz Twelve` | 12-string in `Ring` mode; the fuzz of a hit strum bleeds into the next notes. |
 | `PL Ringing Overdrive` | Light base drive, 50 % feedback: notes hold until released. |
-| `BS Grind Bass` | Bass that growls when hit hard, dark tone. |
+| `BS Grind Bass` | Bass that growls on Macro 6 hits, dark tone. |
 | `KY Crunch Piano` | Hammered strings: a clean, ringing piano that breaks up on accents. |
-| `KY Smashed Upright` | Lower, darker and gritty even at medium velocity. |
-| `KY Overdriven EP` | Tine electric piano into a driven amp, bark on hard notes. |
+| `KY Smashed Upright` | Lower, darker and a little gritty even without a hit. |
+| `KY Overdriven EP` | Tine electric piano into a driven amp, bark on hit notes. |
 
 The patches are generated by [`../../tools/weave_presets.py`](../../tools/weave_presets.py);
 edit the table in that script and run:

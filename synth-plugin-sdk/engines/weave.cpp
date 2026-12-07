@@ -7,9 +7,11 @@
 // softly, so the first note of a phrase is a hard pluck and the following notes ride on its
 // sustain. The "Strike" parameter (Macro 1 by default) forces a fresh hard pluck on demand.
 //
-// "Crunch" is an amp-style distortion whose drive ("heat") is set per note by velocity and the
-// Crunch parameters. Heat is voice state: a carried note inherits the previous note's heat and
-// cools down from it, so a hard, crunchy note colours the softer notes that ride on its sustain.
+// "Crunch" is an amp-style distortion whose drive ("heat") follows the Crunch parameter, not
+// velocity (velocity stays volume), so a quiet note can crunch and a loud one can ring clean.
+// Put Crunch on a macro and a per-step macro FX "hits" one note. Heat is voice state: a carried
+// note inherits the previous note's heat and cools down from it, so a crunchy note colours the
+// cleaner notes that ride on its sustain.
 // "Feedback" lets plucked strings sustain or swell like a guitar held against a loud amp.
 
 #include "psyn/psyn_cpp_bridge.h"
@@ -66,8 +68,6 @@ enum class WeaveParamId : int
     // kVolume, so the first new id must be harmless at 0 and 1 while Crunch is off: Crunch Carry.
     kCrunchCarry,
     kCrunch,
-    kVelCrunch,
-    kCrunchKnee,
     kCrunchCool,
     kCrunchTone,
     kFeedback,
@@ -714,7 +714,6 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
 
         set(WeaveParamId::kCarry, rng.range(0.4f, 1.0f));
         set(WeaveParamId::kCrunch, rng.chance(0.8f) ? 0.0f : rng.range(0.1f, 0.5f));
-        set(WeaveParamId::kVelCrunch, rng.chance(0.6f) ? 0.0f : rng.range(0.3f, 1.0f));
         set(WeaveParamId::kCrunchCarry, rng.range(0.2f, 1.0f));
         set(WeaveParamId::kCrunchTone, rng.range(0.2f, 0.8f));
         set(WeaveParamId::kFeedback, (struck && rng.chance(0.25f)) ? rng.range(0.2f, 0.7f) : 0.0f);
@@ -1146,30 +1145,6 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
           [](auto& voice, Patch::optional_paramvalue_t val) { voice.crunch = *val; });
 
         helper.addParam(
-          *Id::kVelCrunch,
-          {
-            .displayName = "Vel > Crunch",
-            .defaultValue = 0.0f,
-            .minValue = 0.0f,
-            .maxValue = 1.0f,
-            .valueFormatter = createPercentFormatter(),
-          },
-          [](auto& voice, Patch::optional_paramvalue_t val) { voice.velCrunch = *val; });
-
-        helper.addParam(
-          *Id::kCrunchKnee,
-          {
-            .displayName = "Crunch Knee",
-            .defaultValue = 0.6f,
-            .minValue = 0.0f,
-            .maxValue = 0.95f,
-            .valueFormatter =
-              [](const Patch& /*patch*/, Patch::paramvalue_t value)
-            { return fmt::format("vel {:.0f}", value * 127.0f); },
-          },
-          [](auto& voice, Patch::optional_paramvalue_t val) { voice.crunchKnee = *val; });
-
-        helper.addParam(
           *Id::kCrunchCarry,
           {
             .displayName = "Crunch Carry",
@@ -1263,8 +1238,7 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
               {
                 .name = "Crunch",
                 .shortName = "Crunch",
-                .elements = { param(Id::kCrunch), param(Id::kVelCrunch), param(Id::kCrunchKnee),
-                              param(Id::kCrunchCarry), param(Id::kCrunchCool),
+                .elements = { param(Id::kCrunch), param(Id::kCrunchCarry), param(Id::kCrunchCool),
                               param(Id::kCrunchTone) },
               },
               {
@@ -1374,13 +1348,8 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
         }
     }
 
-    /** Heat the current note asks for: Crunch plus velocity above the knee. */
-    float heatTarget() const
-    {
-        float v = clamp01((noteVelocity - crunchKnee) / std::max(1.0f - crunchKnee, 0.05f));
-        v = v * v * (3.0f - 2.0f * v);
-        return clamp01(crunch + velCrunch * v);
-    }
+    /** Heat the current note asks for: the Crunch parameter (with its macros), never velocity. */
+    float heatTarget() const { return clamp01(crunch); }
 
     struct CrunchGain
     {
@@ -1584,8 +1553,6 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
     float glideTimeSec = 0.0f;
     float volume = 1.0f;
     float crunch = 0.0f;
-    float velCrunch = 0.0f;
-    float crunchKnee = 0.6f;
     float crunchCarry = 0.6f;
     float crunchCoolSec = 1.5f;
     float crunchTone = 0.5f;

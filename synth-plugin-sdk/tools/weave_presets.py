@@ -50,8 +50,6 @@ PARAMS = [
     ("Volume", 1, 0, 2),
     ("Crunch Carry", 0.6, 0, 1),
     ("Crunch", 0, 0, 1),
-    ("Vel > Crunch", 0, 0, 1),
-    ("Crunch Knee", 0.6, 0, 0.95),
     ("Crunch Cool", 1.5, 0.02, 10),
     ("Crunch Tone", 0.5, 0, 1),
     ("Feedback", 0, 0, 1),
@@ -105,11 +103,14 @@ def P(name, model, timbre, color, macros=None, **kw):
     return (name, model, timbre, color, kw)
 
 
-# Macro slots the crunch patches put on Macro 5 and 6 (Strike, Timbre, Color, Carry stay).
-CRUNCH_MACROS = {
-    4: ("Feedback", True, [("Feedback", 1.0)]),
-    5: ("Crunch", True, [("Crunch", 1.0)]),
-}
+def crunch_macros(hit):
+    """Macro slots the crunch patches use (Strike, Timbre, Color, Carry stay): Macro 5 =
+    Feedback, Macro 6 = Crunch. Macro 6 is unipolar and rests at 0, so a per-step macro FX
+    adds up to `hit` Crunch to that one note, independently of velocity / volume."""
+    return {
+        4: ("Feedback", True, [("Feedback", 1.0)]),
+        5: ("Crunch", False, [("Crunch", hit)]),
+    }
 
 
 KEYWORDS = {
@@ -122,8 +123,7 @@ KEYWORDS = {
     "filt": "Filter", "cutoff": "Cutoff", "res": "Resonance", "env_cutoff": "Env > Cutoff",
     "bits": "Redux Bits", "degrade": "Degrade", "drive": "Drive",
     "carry": "Carry", "mode": "Carry Mode", "glide": "Carry Glide", "vol": "Volume",
-    "crunch": "Crunch", "vel_crunch": "Vel > Crunch", "knee": "Crunch Knee",
-    "crunch_carry": "Crunch Carry", "cool": "Crunch Cool", "tone": "Crunch Tone",
+    "crunch": "Crunch", "crunch_carry": "Crunch Carry", "cool": "Crunch Cool", "tone": "Crunch Tone",
     "feedback": "Feedback", "vel_twang": "Vel > Twang",
 }
 
@@ -157,35 +157,32 @@ PRESETS = [
       cutoff=1800, res=0.1, r=0.5),
 
 
-    # --- crunch: clean and ringing at low / normal velocity, distorted when hit hard ----------
-    # Velocity above `knee` drives the amp (Vel > Crunch); the heat of a hard note carries into
-    # the following notes and cools over `cool` seconds. Feedback keeps held notes ringing
-    # (0.5 = no decay, above swells). Macro 5 = Feedback, Macro 6 = Crunch.
-    P("PL Crunch Rhythm", "Steel", 0.70, 0.30, macros=CRUNCH_MACROS, vel_crunch=1.0, knee=0.7,
-      crunch_carry=0.85, cool=1.5, tone=0.45, feedback=0.35, vel_twang=0.4, carry=0.8, r=1.2),
-    P("PL Hot Lead Bloom", "Steel", 0.80, 0.22, macros=CRUNCH_MACROS, crunch=0.3, vel_crunch=0.7,
-      knee=0.5, crunch_carry=1.0, cool=4.0, tone=0.55, feedback=0.8, carry=1.0, glide=0.05,
+    # --- crunch: clean and ringing as set, distorted when Macro 6 hits ------------------------
+    # Crunch is the resting drive; Macro 6 (unipolar, at 0 by default) adds up to `hit` more,
+    # so a step with a Macro 6 FX crunches whatever its velocity. The heat of a crunched note
+    # carries into the following notes and cools over `cool` seconds. Feedback keeps held notes
+    # ringing (0.5 = no decay, above swells). Macro 5 = Feedback.
+    P("PL Crunch Rhythm", "Steel", 0.70, 0.30, macros=crunch_macros(1.0), crunch_carry=0.85,
+      cool=1.5, tone=0.45, feedback=0.35, vel_twang=0.4, carry=0.8, r=1.2),
+    P("PL Hot Lead Bloom", "Steel", 0.80, 0.22, macros=crunch_macros(0.7), crunch=0.3,
+      crunch_carry=1.0, cool=4.0, tone=0.55, feedback=0.8, carry=1.0, glide=0.05,
       vibrato=0.05, lfo=5.5, r=0.8),
-    P("PL Power Chug", "Steel", 0.40, 0.18, macros=CRUNCH_MACROS, tune=-12, crunch=0.2,
-      vel_crunch=0.8, knee=0.55, crunch_carry=0.6, cool=0.8, tone=0.35, vel_twang=1.0,
-      feedback=0.2, carry=0.5, r=0.25),
-    P("PL Fuzz Twelve", "12-String", 0.75, 0.55, macros=CRUNCH_MACROS, vel_crunch=0.9, knee=0.65,
-      crunch_carry=0.85, cool=2.5, tone=0.6, feedback=0.4, vel_twang=0.3, carry=0.6, mode="Ring",
-      r=2.0),
-    P("PL Ringing Overdrive", "Pluck", 0.75, 0.25, macros=CRUNCH_MACROS, crunch=0.12,
-      vel_crunch=0.85, knee=0.72, crunch_carry=0.9, cool=3.0, tone=0.5, feedback=0.5,
-      vel_twang=0.5, carry=0.85, mode="Ring", r=1.5),
-    P("BS Grind Bass", "Bass", 0.55, 0.55, macros=CRUNCH_MACROS, tune=-12, crunch=0.1,
-      vel_crunch=0.9, knee=0.65, crunch_carry=0.6, cool=1.0, tone=0.3, feedback=0.3,
-      vel_twang=0.4, carry=0.6, r=0.3),
-    P("KY Crunch Piano", "Dulcimer", 0.80, 0.55, macros=CRUNCH_MACROS, vel_crunch=0.9, knee=0.7,
-      crunch_carry=0.8, cool=1.5, tone=0.4, feedback=0.3, vel_twang=0.6, carry=0.6, mode="Ring",
-      r=1.5),
-    P("KY Smashed Upright", "Dulcimer", 0.65, 0.75, macros=CRUNCH_MACROS, tune=-12, crunch=0.15,
-      vel_crunch=1.0, knee=0.6, crunch_carry=0.8, cool=2.0, tone=0.35, feedback=0.25,
-      vel_twang=0.8, carry=0.5, mode="Ring", r=1.0),
-    P("KY Overdriven EP", "Tine", 0.62, 0.55, macros=CRUNCH_MACROS, crunch=0.08, vel_crunch=0.8,
-      knee=0.65, crunch_carry=0.8, cool=2.0, tone=0.5, feedback=0.35, vel_twang=0.4, carry=0.5,
+    P("PL Power Chug", "Steel", 0.40, 0.18, macros=crunch_macros(0.8), tune=-12, crunch=0.2,
+      crunch_carry=0.6, cool=0.8, tone=0.35, vel_twang=1.0, feedback=0.2, carry=0.5, r=0.25),
+    P("PL Fuzz Twelve", "12-String", 0.75, 0.55, macros=crunch_macros(0.9), crunch_carry=0.85,
+      cool=2.5, tone=0.6, feedback=0.4, vel_twang=0.3, carry=0.6, mode="Ring", r=2.0),
+    P("PL Ringing Overdrive", "Pluck", 0.75, 0.25, macros=crunch_macros(0.85), crunch=0.12,
+      crunch_carry=0.9, cool=3.0, tone=0.5, feedback=0.5, vel_twang=0.5, carry=0.85,
+      mode="Ring", r=1.5),
+    P("BS Grind Bass", "Bass", 0.55, 0.55, macros=crunch_macros(0.9), tune=-12, crunch=0.1,
+      crunch_carry=0.6, cool=1.0, tone=0.3, feedback=0.3, vel_twang=0.4, carry=0.6, r=0.3),
+    P("KY Crunch Piano", "Dulcimer", 0.80, 0.55, macros=crunch_macros(0.9), crunch_carry=0.8,
+      cool=1.5, tone=0.4, feedback=0.3, vel_twang=0.6, carry=0.6, mode="Ring", r=1.5),
+    P("KY Smashed Upright", "Dulcimer", 0.65, 0.75, macros=crunch_macros(1.0), tune=-12,
+      crunch=0.15, crunch_carry=0.8, cool=2.0, tone=0.35, feedback=0.25, vel_twang=0.8,
+      carry=0.5, mode="Ring", r=1.0),
+    P("KY Overdriven EP", "Tine", 0.62, 0.55, macros=crunch_macros(0.8), crunch=0.08,
+      crunch_carry=0.8, cool=2.0, tone=0.5, feedback=0.35, vel_twang=0.4, carry=0.5,
       mode="Ring", r=1.0, vibrato=0.03, lfo=4.5),
 
     # --- keys & mallets -----------------------------------------------------------------------
