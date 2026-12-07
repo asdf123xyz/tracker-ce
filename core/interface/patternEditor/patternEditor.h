@@ -365,6 +365,7 @@ class cPatternEditor : public ModuleBase
     elapsedMillis patternTapTimer;
 
     void markPatternUsedAsModifier() { patternUsedAsModifier = true; }
+    uint8_t visibleTrackColumns();
     void scrollVisibleTracks(int8_t delta);
     void jumpTracks(int8_t delta);
     void scrollTracksByEncoder(int16_t value);

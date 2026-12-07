@@ -997,11 +997,16 @@ void cPatternEditor::onMaxTracksChanged(uint8_t maxTracks)
 }
 
 // focusowanie trackow na kursorze, jesli jest poza ekranem
+uint8_t cPatternEditor::visibleTrackColumns()
+{
+    const int columnCounts = patternViewMode > 0 ? 8 : 4;
+    return std::min<int>(columnCounts, getProjectMaxTracks());
+}
+
 void cPatternEditor::focusOnActual()
 {
     const int maxTracks = getProjectMaxTracks();
-    const int columnCounts = patternViewMode > 0 ? 8 : 4;
-    const int visibleCols = std::min<int>(columnCounts, maxTracks);
+    const int visibleCols = visibleTrackColumns();
 
     if (trackerPattern.actualTrack >= trackerPattern.firstVisibleTrack + visibleCols)
     {
@@ -2298,7 +2303,7 @@ static void functUp()
     {
         // jump to the last tracks
         PTE->markPatternUsedAsModifier();
-        PTE->scrollVisibleTracks(kAllTracks);
+        PTE->scrollVisibleTracks(strTrackerPattern::kTrackCount);
         return;
     }
 
@@ -2334,7 +2339,7 @@ static void functDown()
     {
         // jump to the first tracks
         PTE->markPatternUsedAsModifier();
-        PTE->scrollVisibleTracks(-kAllTracks);
+        PTE->scrollVisibleTracks(-strTrackerPattern::kTrackCount);
         return;
     }
 
@@ -5196,15 +5201,15 @@ void cPatternEditor::toggleEightTrackView()
 // the same on-screen column.
 void cPatternEditor::scrollVisibleTracks(int8_t delta)
 {
-    int columnCounts = patternViewMode > 0 ? 8 : 4;
+    const int maxTracks = getProjectMaxTracks();
+    const int maxFirstVisible = std::max<int>(0, maxTracks - visibleTrackColumns());
 
-    int newFirst =
-      clamp<int>(trackerPattern.firstVisibleTrack + delta, 0, kAllTracks - columnCounts);
+    int newFirst = clamp<int>(trackerPattern.firstVisibleTrack + delta, 0, maxFirstVisible);
     int applied = newFirst - trackerPattern.firstVisibleTrack;
 
     trackerPattern.firstVisibleTrack = newFirst;
     trackerPattern.actualTrack =
-      clamp<int>(trackerPattern.actualTrack + applied, 0, kAllTracks - 1);
+      clamp<int>(trackerPattern.actualTrack + applied, 0, maxTracks - 1);
 
     trackerPattern.selectState = 1;
     trackerPattern.selectColumn = 0;
@@ -5220,14 +5225,15 @@ void cPatternEditor::scrollVisibleTracks(int8_t delta)
 // along with it so the cursor keeps its on-screen column where possible.
 void cPatternEditor::jumpTracks(int8_t delta)
 {
-    int columnCounts = patternViewMode > 0 ? 8 : 4;
+    const int maxTracks = getProjectMaxTracks();
+    const int maxFirstVisible = std::max<int>(0, maxTracks - visibleTrackColumns());
 
-    int newTrack = clamp<int>(trackerPattern.actualTrack + delta, 0, kAllTracks - 1);
+    int newTrack = clamp<int>(trackerPattern.actualTrack + delta, 0, maxTracks - 1);
     int applied = newTrack - trackerPattern.actualTrack;
 
     trackerPattern.actualTrack = newTrack;
-    trackerPattern.firstVisibleTrack = clamp<int>(
-      trackerPattern.firstVisibleTrack + applied, 0, kAllTracks - columnCounts);
+    trackerPattern.firstVisibleTrack =
+      clamp<int>(trackerPattern.firstVisibleTrack + applied, 0, maxFirstVisible);
 
     trackerPattern.selectState = 1;
     trackerPattern.selectColumn = 0;
@@ -5252,7 +5258,8 @@ void cPatternEditor::scrollTracksByEncoder(int16_t value)
     int tracks = (abs(value) + 2) / 3;
     tracks = value < 0 ? -tracks : tracks;
 
-    trackerPattern.actualTrack = clamp<int>(trackerPattern.actualTrack + tracks, 0, kAllTracks - 1);
+    trackerPattern.actualTrack =
+      clamp<int>(trackerPattern.actualTrack + tracks, 0, getProjectMaxTracks() - 1);
 
     trackerPattern.selectState = 1;
     trackerPattern.selectColumn = 0;
