@@ -733,7 +733,7 @@ inline void renderModal(Tone& t, const Ctx& c, float* out, const ModalDef& def)
         }
         const float dt = c.dt1 * fastPow2(semis * (1.0f / 12.0f));
         const bool audible = (dt < 0.45f);
-        t.modes[k].set(dt, t60Coef(t60));
+        t.modes[k].set(dt, t60Coef(sustainT60(t60, c)));
         excite[k] = (c.strike && audible) ? amp * c.strikeGain : 0.0f;
         if (!audible)
         {
@@ -794,7 +794,7 @@ inline void renderKick(Tone& t, const Ctx& c, float* out)
     Ramp dt(c.dt0, c.dt1);
     const float sweep = 1.0f + c.color1 * 6.0f;
     const float pitchDecay = t60Coef(0.09f - 0.05f * c.color1);
-    const float ampDecay = t60Coef(0.15f * fastPow2(c.timbre1 * 5.0f));
+    const float ampDecay = t60Coef(0.15f * fastPow2(c.timbre1 * 5.0f) * c.decayMul);
     const float drive = 1.2f + c.color1 * 2.0f;
     float p = t.ph[0];
     float amp = t.st[kStAmp];
@@ -1276,7 +1276,7 @@ inline void renderSynthPluck(Tone& t, const Ctx& c, float* out)
         t.st[kStAmp] = std::min(t.st[kStAmp] + c.strikeGain, 1.0f);
     }
     Ramp dt(c.dt0, c.dt1);
-    const float decay = t60Coef(0.06f * fastPow2(c.timbre1 * 5.5f));
+    const float decay = t60Coef(sustainT60(0.06f * fastPow2(c.timbre1 * 5.5f), c));
     const float q = 0.7f + c.color1 * c.color1 * 9.0f;
     const float hz = c.dt1 * kSr;
     const float depth = 3.5f + 3.0f * c.hardness;
@@ -1317,8 +1317,8 @@ inline void renderTine(Tone& t, const Ctx& c, float* out)
         t.st[kStAmp2] = c.strikeGain;
     }
     Ramp dt(c.dt0, c.dt1);
-    const float bodyDecay = t60Coef(0.5f * fastPow2(c.timbre1 * 4.5f));
-    const float tineDecay = t60Coef(0.08f + 0.25f * c.timbre1);
+    const float bodyDecay = t60Coef(sustainT60(0.5f * fastPow2(c.timbre1 * 4.5f), c));
+    const float tineDecay = t60Coef((0.08f + 0.25f * c.timbre1) * c.decayMul);
     const float index = (0.08f + c.color1 * 0.5f) * (0.4f + 0.6f * c.hardness);
     const float tineLevel = (0.1f + 0.5f * c.color1) * c.hardness;
     float body = t.st[kStAmp];

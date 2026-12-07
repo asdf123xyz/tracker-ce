@@ -6,6 +6,11 @@
 // inherits the still-ringing string / resonator state of the previous one and only excites it
 // softly, so the first note of a phrase is a hard pluck and the following notes ride on its
 // sustain. The "Strike" parameter (Macro 1 by default) forces a fresh hard pluck on demand.
+//
+// "Crunch" is an amp-style distortion whose drive ("heat") is set per note by velocity and the
+// Crunch parameters. Heat is voice state: a carried note inherits the previous note's heat and
+// cools down from it, so a hard, crunchy note colours the softer notes that ride on its sustain.
+// "Feedback" lets plucked strings sustain or swell like a guitar held against a loud amp.
 
 #include "psyn/psyn_cpp_bridge.h"
 #include "PolySynth/sdk/SynthVoiceSDK.h"
@@ -56,6 +61,17 @@ enum class WeaveParamId : int
     kStrike,
     kGlide,
     kVolume,
+    // Appended after the original set so that older patches keep their parameter ids. A patch
+    // saved with the original set stores the host's "Voice Sleep" (usually 1.0) right after
+    // kVolume, so the first new id must be harmless at 0 and 1 while Crunch is off: Crunch Carry.
+    kCrunchCarry,
+    kCrunch,
+    kVelCrunch,
+    kCrunchKnee,
+    kCrunchCool,
+    kCrunchTone,
+    kFeedback,
+    kVelTwang,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -341,6 +357,23 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
         {
             donor = findDonor();
         }
+        // The amp's heat carries over independently of the string: also after a Strike and
+        // with Carry Off, the previous note of this instrument leaves its crunch behind.
+        WeaveVoice* heatSource = (donor != nullptr) ? donor : findDonor();
+        const float inheritedHeat = (heatSource != nullptr) ? heatSource->heat : 0.0f;
+        noteVelocity = velocity;
+        const float noteHeat = heatTarget();
+        if (heatSource != nullptr && heatSource != this)
+        {
+            crunchLow = heatSource->crunchLow;
+            crunchLp1 = heatSource->crunchLp1;
+            crunchLp2 = heatSource->crunchLp2;
+        }
+        else if (heatSource == nullptr)
+        {
+            crunchLow = crunchLp1 = crunchLp2 = 0.0f;
+        }
+        heat = noteHeat + crunchCarry * std::max(0.0f, inheritedHeat - noteHeat);
 
         float exciteGain = 1.0f;
         float hard = velocity;
@@ -476,6 +509,8 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
         c.strikeGain = strikeGain;
         c.hardness = strikeHardness;
         c.gate = !heldNotes.empty();
+        c.decayMul = fastPow2(velTwang * 4.0f * (noteVelocity - 0.75f));
+        c.sustain = feedback;
         lastDt = dt;
         lastTimbre = c.timbre1;
         lastColor = c.color1;
@@ -499,6 +534,24 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
         const float outGain = volume * kModels[model].level;
         const float driveGain = fastPow2(driveDb * (1.0f / 6.0206f));
         const float driveComp = 1.0f / std::sqrt(driveGain);
+
+        // crunch: heat follows the note's target, cooling down from inherited (higher) heat
+        const float heat0 = heat;
+        const float target = heatTarget();
+        heat = (heat > target)
+                 ? target + (heat - target) * fastPow2(-4.33f * blockSec / std::max(crunchCoolSec, 0.01f))
+                 : target;
+        const bool crunched = (heat0 > 0.0005f || heat > 0.0005f);
+        CrunchGain cg0;
+        CrunchGain cg1;
+        float toneCoef = 1.0f;
+        if (crunched)
+        {
+            cg0 = crunchGain(heat0);
+            cg1 = crunchGain(heat);
+            toneCoef = onePoleCoef(1200.0f * fastPow2(crunchTone * 3.6f));
+        }
+        const float lowCoef = onePoleCoef(160.0f);
 
         if (filterType != 0)
         {
@@ -549,6 +602,21 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
             if (driven)
             {
                 y = softClip(y * driveGain) * driveComp;
+            }
+            if (crunched)
+            {
+                const float f = static_cast<float>(i) * kInvBlock;
+                const float g = lerp(cg0.drive, cg1.drive, f);
+                const float bias = lerp(cg0.bias, cg1.bias, f);
+                // tighten the lows before the clipper, as a guitar amp does
+                crunchLow += lowCoef * (y - crunchLow);
+                const float x = y - lerp(cg0.tight, cg1.tight, f) * crunchLow;
+                float d = softClip(x * g + bias) - softClip(bias);
+                // speaker-cabinet style roll-off of the clipped highs
+                crunchLp1 += toneCoef * (d - crunchLp1);
+                crunchLp2 += toneCoef * (crunchLp1 - crunchLp2);
+                d = crunchLp2 * lerp(cg0.makeup, cg1.makeup, f);
+                y += lerp(cg0.wet, cg1.wet, f) * (d - y);
             }
             if (filterType != 0)
             {
@@ -645,6 +713,12 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
         set(WeaveParamId::kDrive, rng.chance(0.7f) ? 0.0f : rng.range(2.0f, 14.0f));
 
         set(WeaveParamId::kCarry, rng.range(0.4f, 1.0f));
+        set(WeaveParamId::kCrunch, rng.chance(0.8f) ? 0.0f : rng.range(0.1f, 0.5f));
+        set(WeaveParamId::kVelCrunch, rng.chance(0.6f) ? 0.0f : rng.range(0.3f, 1.0f));
+        set(WeaveParamId::kCrunchCarry, rng.range(0.2f, 1.0f));
+        set(WeaveParamId::kCrunchTone, rng.range(0.2f, 0.8f));
+        set(WeaveParamId::kFeedback, (struck && rng.chance(0.25f)) ? rng.range(0.2f, 0.7f) : 0.0f);
+        set(WeaveParamId::kVelTwang, rng.chance(0.6f) ? 0.0f : rng.range(-0.5f, 1.0f));
         set(WeaveParamId::kGlide, rng.chance(0.25f) ? rng.expRange(0.02f, 0.2f) : 0.0f);
         // Tune, Fine, Carry Mode, Strike and Volume stay as they are
     }
@@ -1060,6 +1134,97 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
           },
           [](auto& voice, Patch::optional_paramvalue_t val) { voice.volume = *val; });
 
+        helper.addParam(
+          *Id::kCrunch,
+          {
+            .displayName = "Crunch",
+            .defaultValue = 0.0f,
+            .minValue = 0.0f,
+            .maxValue = 1.0f,
+            .valueFormatter = createPercentFormatter(),
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.crunch = *val; });
+
+        helper.addParam(
+          *Id::kVelCrunch,
+          {
+            .displayName = "Vel > Crunch",
+            .defaultValue = 0.0f,
+            .minValue = 0.0f,
+            .maxValue = 1.0f,
+            .valueFormatter = createPercentFormatter(),
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.velCrunch = *val; });
+
+        helper.addParam(
+          *Id::kCrunchKnee,
+          {
+            .displayName = "Crunch Knee",
+            .defaultValue = 0.6f,
+            .minValue = 0.0f,
+            .maxValue = 0.95f,
+            .valueFormatter =
+              [](const Patch& /*patch*/, Patch::paramvalue_t value)
+            { return fmt::format("vel {:.0f}", value * 127.0f); },
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.crunchKnee = *val; });
+
+        helper.addParam(
+          *Id::kCrunchCarry,
+          {
+            .displayName = "Crunch Carry",
+            .defaultValue = 0.6f,
+            .minValue = 0.0f,
+            .maxValue = 1.0f,
+            .valueFormatter = createPercentFormatter(),
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.crunchCarry = *val; });
+
+        helper.addParam(
+          *Id::kCrunchCool,
+          {
+            .displayName = "Crunch Cool",
+            .defaultValue = 1.5f,
+            .minValue = 0.02f,
+            .maxValue = 10.0f,
+            .editCurve = Patch::Metadata::Param::Curve::kExponential,
+            .valueFormatter = createTimeFormatter(),
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.crunchCoolSec = *val; });
+
+        helper.addParam(
+          *Id::kCrunchTone,
+          {
+            .displayName = "Crunch Tone",
+            .defaultValue = 0.5f,
+            .minValue = 0.0f,
+            .maxValue = 1.0f,
+            .valueFormatter = createPercentFormatter(),
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.crunchTone = *val; });
+
+        helper.addParam(
+          *Id::kFeedback,
+          {
+            .displayName = "Feedback",
+            .defaultValue = 0.0f,
+            .minValue = 0.0f,
+            .maxValue = 1.0f,
+            .valueFormatter = createPercentFormatter(),
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.feedback = *val; });
+
+        helper.addParam(
+          *Id::kVelTwang,
+          {
+            .displayName = "Vel > Twang",
+            .defaultValue = 0.0f,
+            .minValue = -1.0f,
+            .maxValue = 1.0f,
+            .valueFormatter = signedPercent,
+          },
+          [](auto& voice, Patch::optional_paramvalue_t val) { voice.velTwang = *val; });
+
         auto param = [](Id id)
         { return EditorElement{ .type = EditorElement::Type::kParam, .id = *id }; };
 
@@ -1096,10 +1261,18 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
                 .elements = { param(Id::kRate), param(Id::kBits), param(Id::kDrive) },
               },
               {
+                .name = "Crunch",
+                .shortName = "Crunch",
+                .elements = { param(Id::kCrunch), param(Id::kVelCrunch), param(Id::kCrunchKnee),
+                              param(Id::kCrunchCarry), param(Id::kCrunchCool),
+                              param(Id::kCrunchTone) },
+              },
+              {
                 .name = "Voice",
                 .shortName = "Voice",
                 .elements = { param(Id::kCarry), param(Id::kCarryMode), param(Id::kStrike),
-                              param(Id::kGlide), param(Id::kVolume) },
+                              param(Id::kGlide), param(Id::kFeedback), param(Id::kVelTwang),
+                              param(Id::kVolume) },
               },
             },
         };
@@ -1199,6 +1372,34 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
                 pendingStrike = true;
             }
         }
+    }
+
+    /** Heat the current note asks for: Crunch plus velocity above the knee. */
+    float heatTarget() const
+    {
+        float v = clamp01((noteVelocity - crunchKnee) / std::max(1.0f - crunchKnee, 0.05f));
+        v = v * v * (3.0f - 2.0f * v);
+        return clamp01(crunch + velCrunch * v);
+    }
+
+    struct CrunchGain
+    {
+        float drive = 1.0f;  // pre-gain into the clipper
+        float bias = 0.0f;   // asymmetry (even harmonics) grows with heat
+        float tight = 0.0f;  // how much low end is removed before clipping
+        float makeup = 1.0f; // keeps the loudness roughly level
+        float wet = 0.0f;    // clean -> crunch crossfade at low heat
+    };
+
+    static CrunchGain crunchGain(float h)
+    {
+        CrunchGain g;
+        g.drive = fastPow2(1.0f + h * 6.5f); // +6 .. +45 dB
+        g.bias = 0.25f * h;
+        g.tight = 0.6f * h;
+        g.makeup = fastPow2(-0.75f - 1.7f * h);
+        g.wet = clamp01(h * 6.0f);
+        return g;
     }
 
     void advanceLfo()
@@ -1382,6 +1583,21 @@ class WeaveVoice : public sdk::CustomSynthVoice<WeaveVoice, WeaveParamId>
     CarryMode carryMode = CarryMode::kTrack;
     float glideTimeSec = 0.0f;
     float volume = 1.0f;
+    float crunch = 0.0f;
+    float velCrunch = 0.0f;
+    float crunchKnee = 0.6f;
+    float crunchCarry = 0.6f;
+    float crunchCoolSec = 1.5f;
+    float crunchTone = 0.5f;
+    float feedback = 0.0f;
+    float velTwang = 0.0f;
+
+    // crunch state (carried over with the note)
+    float noteVelocity = 0.8f;
+    float heat = 0.0f;
+    float crunchLow = 0.0f;
+    float crunchLp1 = 0.0f;
+    float crunchLp2 = 0.0f;
 
     // envelopes / modulation
     EnvStage ampStage = EnvStage::kIdle;

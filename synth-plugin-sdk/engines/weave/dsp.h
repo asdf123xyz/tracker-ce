@@ -289,6 +289,18 @@ struct Ctx
     float strikeGain = 1.0f;  // excitation level (already softened by carry-over)
     float hardness = 0.7f;    // 0 soft .. 1 hard
     bool gate = false;        // note currently held
+    float decayMul = 1.0f;    // ring length multiplier of struck / plucked models (Vel > Twang)
+    float sustain = 0.0f;     // 0..1 string feedback while the note is held (0.5 = no decay)
 };
+
+/**
+ * Decay time of a struck model while sustained by `Feedback`: up to 0.5 the decay is stretched
+ * (infinitely at 0.5); resonators without a saturating loop cannot grow, so they stop there.
+ */
+inline float sustainT60(float t60, const Ctx& c)
+{
+    const float s = c.gate ? std::min(c.sustain, 0.49f) : 0.0f;
+    return t60 * c.decayMul / (1.0f - 2.0f * s);
+}
 
 } // namespace polysynth::weave

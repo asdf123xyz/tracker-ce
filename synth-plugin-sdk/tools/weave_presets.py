@@ -48,6 +48,14 @@ PARAMS = [
     ("Strike", 0, 0, 1),
     ("Carry Glide", 0, 0, 2),
     ("Volume", 1, 0, 2),
+    ("Crunch Carry", 0.6, 0, 1),
+    ("Crunch", 0, 0, 1),
+    ("Vel > Crunch", 0, 0, 1),
+    ("Crunch Knee", 0.6, 0, 0.95),
+    ("Crunch Cool", 1.5, 0.02, 10),
+    ("Crunch Tone", 0.5, 0, 1),
+    ("Feedback", 0, 0, 1),
+    ("Vel > Twang", 0, -1, 1),
 ]
 PARAM_ID = {name: i for i, (name, _, _, _) in enumerate(PARAMS)}
 
@@ -87,9 +95,21 @@ def fm_ratio(semitones_above_unison):
     return 0.5 + (semitones_above_unison - 12.0) / 48.0
 
 
-def P(name, model, timbre, color, **kw):
-    """One preset. Keyword names are the parameter names with spaces / '>' dropped."""
+def P(name, model, timbre, color, macros=None, **kw):
+    """One preset. Keyword names are the parameter names with spaces / '>' dropped.
+
+    `macros` optionally replaces default macro slots: {slot: (name, bipolar, [(param, amount)])}.
+    Macro 1 (slot 0) always stays Strike.
+    """
+    kw["_macros"] = macros or {}
     return (name, model, timbre, color, kw)
+
+
+# Macro slots the crunch patches put on Macro 5 and 6 (Strike, Timbre, Color, Carry stay).
+CRUNCH_MACROS = {
+    4: ("Feedback", True, [("Feedback", 1.0)]),
+    5: ("Crunch", True, [("Crunch", 1.0)]),
+}
 
 
 KEYWORDS = {
@@ -102,6 +122,9 @@ KEYWORDS = {
     "filt": "Filter", "cutoff": "Cutoff", "res": "Resonance", "env_cutoff": "Env > Cutoff",
     "bits": "Redux Bits", "degrade": "Degrade", "drive": "Drive",
     "carry": "Carry", "mode": "Carry Mode", "glide": "Carry Glide", "vol": "Volume",
+    "crunch": "Crunch", "vel_crunch": "Vel > Crunch", "knee": "Crunch Knee",
+    "crunch_carry": "Crunch Carry", "cool": "Crunch Cool", "tone": "Crunch Tone",
+    "feedback": "Feedback", "vel_twang": "Vel > Twang",
 }
 
 # Name prefixes group the patches in the browser:
@@ -132,6 +155,38 @@ PRESETS = [
     P("BS Slap Bass", "Bass", 0.45, 0.82, tune=-12, carry=0.35, r=0.3),
     P("BS Upright Walk", "Bass", 0.55, 0.12, tune=-12, carry=0.85, glide=0.04, filt="LP",
       cutoff=1800, res=0.1, r=0.5),
+
+
+    # --- crunch: clean and ringing at low / normal velocity, distorted when hit hard ----------
+    # Velocity above `knee` drives the amp (Vel > Crunch); the heat of a hard note carries into
+    # the following notes and cools over `cool` seconds. Feedback keeps held notes ringing
+    # (0.5 = no decay, above swells). Macro 5 = Feedback, Macro 6 = Crunch.
+    P("PL Crunch Rhythm", "Steel", 0.70, 0.30, macros=CRUNCH_MACROS, vel_crunch=1.0, knee=0.7,
+      crunch_carry=0.85, cool=1.5, tone=0.45, feedback=0.35, vel_twang=0.4, carry=0.8, r=1.2),
+    P("PL Hot Lead Bloom", "Steel", 0.80, 0.22, macros=CRUNCH_MACROS, crunch=0.3, vel_crunch=0.7,
+      knee=0.5, crunch_carry=1.0, cool=4.0, tone=0.55, feedback=0.8, carry=1.0, glide=0.05,
+      vibrato=0.05, lfo=5.5, r=0.8),
+    P("PL Power Chug", "Steel", 0.40, 0.18, macros=CRUNCH_MACROS, tune=-12, crunch=0.2,
+      vel_crunch=0.8, knee=0.55, crunch_carry=0.6, cool=0.8, tone=0.35, vel_twang=1.0,
+      feedback=0.2, carry=0.5, r=0.25),
+    P("PL Fuzz Twelve", "12-String", 0.75, 0.55, macros=CRUNCH_MACROS, vel_crunch=0.9, knee=0.65,
+      crunch_carry=0.85, cool=2.5, tone=0.6, feedback=0.4, vel_twang=0.3, carry=0.6, mode="Ring",
+      r=2.0),
+    P("PL Ringing Overdrive", "Pluck", 0.75, 0.25, macros=CRUNCH_MACROS, crunch=0.12,
+      vel_crunch=0.85, knee=0.72, crunch_carry=0.9, cool=3.0, tone=0.5, feedback=0.5,
+      vel_twang=0.5, carry=0.85, mode="Ring", r=1.5),
+    P("BS Grind Bass", "Bass", 0.55, 0.55, macros=CRUNCH_MACROS, tune=-12, crunch=0.1,
+      vel_crunch=0.9, knee=0.65, crunch_carry=0.6, cool=1.0, tone=0.3, feedback=0.3,
+      vel_twang=0.4, carry=0.6, r=0.3),
+    P("KY Crunch Piano", "Dulcimer", 0.80, 0.55, macros=CRUNCH_MACROS, vel_crunch=0.9, knee=0.7,
+      crunch_carry=0.8, cool=1.5, tone=0.4, feedback=0.3, vel_twang=0.6, carry=0.6, mode="Ring",
+      r=1.5),
+    P("KY Smashed Upright", "Dulcimer", 0.65, 0.75, macros=CRUNCH_MACROS, tune=-12, crunch=0.15,
+      vel_crunch=1.0, knee=0.6, crunch_carry=0.8, cool=2.0, tone=0.35, feedback=0.25,
+      vel_twang=0.8, carry=0.5, mode="Ring", r=1.0),
+    P("KY Overdriven EP", "Tine", 0.62, 0.55, macros=CRUNCH_MACROS, crunch=0.08, vel_crunch=0.8,
+      knee=0.65, crunch_carry=0.8, cool=2.0, tone=0.5, feedback=0.35, vel_twang=0.4, carry=0.5,
+      mode="Ring", r=1.0, vibrato=0.03, lfo=4.5),
 
     # --- keys & mallets -----------------------------------------------------------------------
     P("KY Thumb Piano", "Kalimba", 0.55, 0.50, carry=0.4, mode="Ring", r=1.5),
@@ -259,13 +314,18 @@ def encode_macro(name, bipolar, modifiers):
     return body
 
 
-def encode_patch(values):
+def encode_patch(values, macro_overrides=None):
     out = b""
     for value in values:
         out += f_bytes(6, f_float(1, float(value), always=True))  # Param { optional value }
     for _ in range(4):
         out += f_bytes(7, b"")  # no sample slots
-    for name, bipolar, modifiers in MACROS:
+    macros = list(MACROS)
+    for slot, macro in (macro_overrides or {}).items():
+        if slot == 0:
+            raise ValueError("Macro 1 must stay Strike")
+        macros[slot] = macro
+    for name, bipolar, modifiers in macros:
         out += f_bytes(8, encode_macro(name, bipolar, modifiers))
     # Built-in arp / step sequencer: off, with the firmware's default settings.
     arp = f_varint(1, 3) + f_varint(2, 3)  # style Random, 3 octaves
@@ -292,6 +352,8 @@ def preset_values(preset):
     put("Timbre", timbre)
     put("Color", color)
     for key, value in kw.items():
+        if key == "_macros":
+            continue
         if key == "filt":
             value = FILTER[value]
         elif key == "mode":
@@ -315,7 +377,7 @@ def main():
 
     for preset in PRESETS:
         with open(os.path.join(out_dir, preset[0] + ".patch"), "wb") as f:
-            f.write(encode_patch(preset_values(preset)))
+            f.write(encode_patch(preset_values(preset), preset[4]["_macros"]))
     print(f"wrote {len(PRESETS)} WEAVE patches to {os.path.normpath(out_dir)}")
 
 

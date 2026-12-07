@@ -43,6 +43,39 @@ one is still ringing does not start from silence. WEAVE reproduces that:
 For sustained (non-struck) models carry-over makes follow-up notes continue the running oscillator,
 envelopes and filter instead of restarting them (legato).
 
+## Crunch: velocity distortion that carries into the next note
+
+`Crunch` is an amp-style distortion after the oscillator (low end tightened before the clipper,
+slightly asymmetric clipping, speaker-style roll-off after it). How hard each note drives it is
+called its **heat**:
+
+* **Heat comes from velocity.** Notes below `Crunch Knee` stay clean. Above it, `Vel > Crunch`
+  adds heat up to full crunch at velocity 127. `Crunch` sets a base amount every note gets.
+* **Heat carries over.** The next note of the instrument starts with the heat of the previous note
+  (scaled by `Crunch Carry`) and cools down to its own heat over `Crunch Cool`. A soft note right
+  after a hard, crunchy one is still gritty and then clears up. This also works with a single
+  voice, after a `Strike` and with `Carry Mode` `Off`: the amp's heat is not the string.
+* Clipping squashes the decay, so a crunched note also sustains longer, like a driven guitar amp.
+  The level is roughly matched (a full-crunch note is about +5 dB in the sustain).
+* Both routes from the Tracker work: note velocity (`Vel > Crunch`), and the `Crunch` parameter
+  itself through a macro or the per-voice `Velocity` system macro.
+
+| Parameter (`Crunch` section) | What it does |
+|---|---|
+| `Crunch` (default 0 %) | Base heat for every note. 0 % with `Vel > Crunch` at 0 % = no distortion stage at all. |
+| `Vel > Crunch` (default 0 %) | Heat added by velocity above the knee (smooth curve, full at velocity 127). |
+| `Crunch Knee` (default vel 76) | Velocity below which notes stay clean. |
+| `Crunch Carry` (default 60 %) | How much of the previous note's (higher) heat the next note inherits. |
+| `Crunch Cool` (default 1.5 s) | Time for inherited heat to cool back down to the note's own heat. |
+| `Crunch Tone` (default 50 %) | Roll-off after the clipper: dark (about 1.2 kHz) to open (about 14 kHz). |
+
+## Feedback and Vel > Twang: sustain
+
+| Parameter (`Voice` section) | What it does |
+|---|---|
+| `Feedback` (default 0 %) | While a note is held, feeds the string back into itself like a guitar held near a loud amp. Up to 50 % it stretches the decay (50 % = no decay at all); above 50 % the string swells to a steady, saturated sustain. The note decays normally once it is released. Plucked models get the full effect; `Kalimba`, `Marimba`, `Tine`, `Synth Pluck`, `Bell` and `Drum` get the longer decay but no swell. |
+| `Vel > Twang` (−100 % … +100 %, default 0 %) | Ring length from velocity, for all struck and plucked models. Positive: hard notes ring longer and soft notes are short and choked (up to ×2 at velocity 127, ×1/8 at velocity 0, unchanged around velocity 95). Negative does the opposite. |
+
 ## Forcing the hard pluck from a pattern (like `TRG` on the M8)
 
 No special FX type is needed: **Macro 1 is mapped to `Strike`** in the default patch.
@@ -62,18 +95,21 @@ No special FX type is needed: **Macro 1 is mapped to `Strike`** in the default p
 * **Amplifier**: ADSR. Struck models ring out by themselves; the ADSR mainly sets the release.
 * **Filter**: Off / Lowpass / Bandpass / Highpass with resonance and envelope amount.
 * **Shaper**: `Redux Bits` (bit reduction), `Degrade` (sample-rate reduction) and `Drive`.
+* **Crunch**: velocity distortion with carry-over, see above.
 * Default macros: 1 Strike, 2 Timbre, 3 Color, 4 Carry, 5 Env Depth, 6 Filter Cutoff.
 
 ## Factory patches
 
-69 patches ship in [`sd-card/System/Synths/Patches/WEAVE/`](../../../sd-card/System/Synths/Patches/WEAVE/)
+78 patches ship in [`sd-card/System/Synths/Patches/WEAVE/`](../../../sd-card/System/Synths/Patches/WEAVE/)
 (on the SD card: `/System/Synths/Patches/WEAVE/`). Load them from the synth patch browser. The
 two-letter prefix groups them in the list:
 
 | Group | Patches |
 |---|---|
 | `PL` Plucked strings (19) | Classic Carry, Legato Lead, Every Note Hard, LoFi Tape Pluck, Campfire Nylon, Nylon Near Bridge, Steel Fingerstyle, Twelve Shimmer, Open Strum, Octave Strum, Glass Harp, Koto Garden, Sitar Drone, Porch Banjo, Funk Clav, Baroque Harpsi, Hammer Dulcimer, Palm Mute Chug, Chime Harmonics |
-| `BS` Basses (6) | Slap Bass, Upright Walk, Filter Saw, Square Sub, Fold Growl, FM Punch |
+| `PL` Crunch guitars (5) | Crunch Rhythm, Hot Lead Bloom, Power Chug, Fuzz Twelve, Ringing Overdrive |
+| `BS` Basses (7) | Slap Bass, Upright Walk, Grind Bass, Filter Saw, Square Sub, Fold Growl, FM Punch |
+| `KY` Crunch keys (3) | Crunch Piano, Smashed Upright, Overdriven EP |
 | `KY` Keys & mallets (11) | Thumb Piano, Rosewood Marimba, Glass Marimba, Electric Tine, Barking Tine, Snap Pluck, Acid Pluck, Tubular Bell, Gamelan, FM Electric Piano, FM Glass Bell |
 | `DR` Drums (6) | Deep Kick, Hard Kick, Snare, Tuned Tom, Closed Hat, Ride |
 | `WD` Bowed & blown (4) | Solo Cello, Slow Strings, Clarinet, Breathy Flute |
@@ -84,8 +120,24 @@ two-letter prefix groups them in the list:
 
 Good starting points for the carry-over behaviour: `PL Classic Carry` (default 75 %),
 `PL Legato Lead` (100 % with glide), `PL Every Note Hard` (Carry Mode `Off`, for comparison) and
-`PL Glass Harp` (`Ring` mode, notes keep ringing across rests). All patches keep the default
-macros, so Macro 1 is always `Strike`.
+`PL Glass Harp` (`Ring` mode, notes keep ringing across rests). All patches keep Macro 1 as
+`Strike`.
+
+The crunch patches ring clean at low and normal velocity and distort when hit hard; play a hard
+note followed by soft ones to hear the crunch carry over and cool down. On these patches Macro 5
+is `Feedback` and Macro 6 is `Crunch` (the other patches keep the default macros):
+
+| Patch | Character |
+|---|---|
+| `PL Crunch Rhythm` | Steel string that rings long when played softly and crunches above about velocity 90. |
+| `PL Hot Lead Bloom` | Always a little hot; held notes swell into feedback sustain, full carry with glide. |
+| `PL Power Chug` | Low, short and chuggy when soft (`Vel > Twang` 100 %), long and crunchy when hard. |
+| `PL Fuzz Twelve` | 12-string in `Ring` mode; the fuzz of a hard strum bleeds into the next notes. |
+| `PL Ringing Overdrive` | Light base drive, 50 % feedback: notes hold until released. |
+| `BS Grind Bass` | Bass that growls when hit hard, dark tone. |
+| `KY Crunch Piano` | Hammered strings: a clean, ringing piano that breaks up on accents. |
+| `KY Smashed Upright` | Lower, darker and gritty even at medium velocity. |
+| `KY Overdriven EP` | Tine electric piano into a driven amp, bark on hard notes. |
 
 The patches are generated by [`../../tools/weave_presets.py`](../../tools/weave_presets.py);
 edit the table in that script and run:

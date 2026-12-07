@@ -168,6 +168,7 @@ struct StringParams
     float apCoef = 0.0f; // stiffness all-pass (<= 0)
     float jawari = 0.0f; // amplitude dependent length modulation (buzzing bridge)
     float buzz = 0.0f;   // soft saturation inside the loop (fret buzz / slap)
+    float limit = 0.0f;  // > 0: loop saturates at this level (needed when the loop gain is > 1)
 };
 
 /** Phase delay in samples of the damping one-pole at angular frequency w. */
@@ -190,8 +191,16 @@ inline float allpassPhaseDelay(float c, float w)
  * @param t60 decay time of the fundamental in seconds
  * @param bright 0..1, how many octaves above the fundamental survive the damping filter
  * @param stiff 0..1 inharmonicity
+ * @param sustain 0..1 feedback: 0.5 cancels the decay, above it the string swells (amp feedback)
+ *        until the loop limiter holds it; the swell rate follows the natural decay rate
  */
-inline void setupString(StringParams& p, float dt, float dtEnd, float t60, float bright, float stiff)
+inline void setupString(StringParams& p,
+                        float dt,
+                        float dtEnd,
+                        float t60,
+                        float bright,
+                        float stiff,
+                        float sustain = 0.0f)
 {
     dt = std::clamp(dt, 0.0005f, 0.24f);
     dtEnd = std::clamp(dtEnd, 0.0005f, 0.24f);
@@ -202,8 +211,16 @@ inline void setupString(StringParams& p, float dt, float dtEnd, float t60, float
     const float w = kTwoPi * dt;
     const float b = 1.0f - p.lpCoef;
     const float lpMag = p.lpCoef / std::sqrt(1.0f - 2.0f * b * std::cos(w) + b * b);
-    const float target = fastPow2(-9.9657843f / (std::max(t60, 0.01f) * hz));
-    p.loss = std::min(target / std::max(lpMag, 0.05f), 0.99995f);
+    // decay per period in octaves of amplitude (negative = growth)
+    float rate = 9.9657843f / (std::max(t60, 0.01f) * hz);
+    if (sustain > 0.0f)
+    {
+        // Swell at most ~1.5 octaves per second, so a bloom takes a moment like real feedback.
+        rate = std::max(rate * (1.0f - 2.0f * sustain), -1.5f / hz);
+        p.limit = 0.8f;
+    }
+    const float target = fastPow2(-rate);
+    p.loss = std::min(target / std::max(lpMag, 0.05f), (sustain > 0.0f) ? 1.05f : 0.99995f);
 
     auto loopDelay = [&p](float d)
     {
@@ -234,6 +251,8 @@ inline void renderString(DelayLine& dl,
     const float delayInc = (p.delay1 - p.delay0) * kInvBlock;
     const bool stiff = (p.apCoef != 0.0f);
     const bool nonlinear = (p.jawari > 0.0f || p.buzz > 0.0f);
+    const bool limited = (p.limit > 0.0f);
+    const float invLimit = limited ? 1.0f / p.limit : 1.0f;
     const float c = p.apCoef;
 
     for (int i = 0; i < kBlock; ++i)
@@ -266,6 +285,12 @@ inline void renderString(DelayLine& dl,
                 const float lim = 1.0f - 0.75f * p.buzz;
                 y = std::clamp(y, -lim * 1.4f, lim);
             }
+        }
+        if (limited)
+        {
+            // saturating loop: the swell of a sustained string settles here, and the clipped
+            // harmonics stay in the string (and so carry over into the next note)
+            y = p.limit * softClip(y * invLimit);
         }
         y = std::clamp(y + excite[i], -4.0f, 4.0f);
         dl.write(y);
@@ -380,13 +405,15 @@ inline void renderPluck(Tone& t, const Ctx& c, float* out, const PluckDef& def)
     // decay: timbre sweeps damped -> ringing; higher notes die faster, released notes can be damped
     float t60 = d.decayMin * fastPow2(c.timbre1 * std::log2(d.decayMax / d.decayMin));
     t60 *= fastPow2(-0.45f * std::log2(hz * (1.0f / 220.0f)));
+    t60 *= c.decayMul;
     if (!c.gate)
     {
         t60 *= d.relDamp;
     }
+    const float sustain = c.gate ? c.sustain : 0.0f;
 
     StringParams sp;
-    setupString(sp, dt0, dt1, t60, d.bright, d.stiff);
+    setupString(sp, dt0, dt1, t60, d.bright, d.stiff, sustain);
     sp.jawari = d.jawari * 0.06f;
     sp.buzz = d.buzz;
 
@@ -395,7 +422,7 @@ inline void renderPluck(Tone& t, const Ctx& c, float* out, const PluckDef& def)
     if (hasStr2)
     {
         const float r = d.str2Ratio * fastPow2(d.str2Cents * (1.0f / 1200.0f));
-        setupString(sp2, dt0 * r, dt1 * r, t60 * 0.9f, d.bright, d.stiff);
+        setupString(sp2, dt0 * r, dt1 * r, t60 * 0.9f, d.bright, d.stiff, sustain);
         sp2.jawari = sp.jawari;
     }
 

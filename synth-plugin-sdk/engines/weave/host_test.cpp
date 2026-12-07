@@ -678,6 +678,190 @@ void testCarry(const char* wavDir)
     }
 }
 
+/**
+ * Density of a stretch of audio: mean over 20 ms windows of rms / peak. A clean decaying string
+ * is peaky (~0.3-0.45); clipping squares it off towards 1.
+ */
+float brightness(const std::vector<float>& a, float fromSec, float toSec)
+{
+    const size_t win = kSrI / 50;
+    size_t at = static_cast<size_t>(fromSec * kSrI);
+    const size_t to = std::min(a.size(), static_cast<size_t>(toSec * kSrI));
+    double sum = 0.0;
+    int n = 0;
+    for (; at + win <= to; at += win)
+    {
+        const Stats s = measure(a, at, at + win);
+        if (s.peak > 1e-4f)
+        {
+            sum += s.rms / s.peak;
+            ++n;
+        }
+    }
+    return (n > 0) ? static_cast<float>(sum / n) : 0.0f;
+}
+
+/** Part set up like a crunchy guitar: Steel, Crunch from velocity only. */
+void crunchSetup(Part& part, float velCrunch, float crunchCarry)
+{
+    part.set(WeaveId::kModel, 2.0f); // Steel
+    part.set(WeaveId::kTimbre, 0.7f);
+    part.set(WeaveId::kColor, 0.3f);
+    part.set(WeaveId::kVelCrunch, velCrunch);
+    part.set(WeaveId::kCrunchKnee, 0.6f);
+    part.set(WeaveId::kCrunchCarry, crunchCarry);
+    part.set(WeaveId::kCrunchCool, 2.0f);
+}
+
+void testCrunch(const char* wavDir)
+{
+    std::printf("\nCrunch / Feedback / Vel > Twang (Steel model)\n");
+
+    // 1. velocity decides the crunch: soft notes stay clean, hard notes distort
+    float clean = 0.0f;
+    float soft = 0.0f;
+    float hard = 0.0f;
+    float rmsClean = 0.0f;
+    float rmsHard = 0.0f;
+    for (int k = 0; k < 3; ++k)
+    {
+        Part part(1);
+        crunchSetup(part, (k == 0) ? 0.0f : 1.0f, 0.6f);
+        const int vel = (k == 1) ? 70 : 127;
+        part.noteOn(48, vel);
+        part.render(0.6f);
+        const float b = brightness(part.audio, 0.1f, 0.5f);
+        const float r = measure(part.audio, static_cast<size_t>(0.1f * kSrI), static_cast<size_t>(0.5f * kSrI)).rms;
+        (k == 0 ? clean : (k == 1 ? soft : hard)) = b;
+        if (k == 0)
+        {
+            rmsClean = r;
+        }
+        if (k == 2)
+        {
+            rmsHard = r;
+        }
+        if (measure(part.audio, 0, part.audio.size()).bad || measure(part.audio, 0, part.audio.size()).peak > 1.3f)
+        {
+            fail("crunch runaway / too loud", "crunch");
+        }
+    }
+    std::printf("density: clean %.3f  vel 70 %.3f  vel 127 %.3f   level hard/clean %.2f\n", clean,
+                soft, hard, rmsHard / std::max(rmsClean, 1e-6f));
+    if (!(soft < 1.15f * clean))
+    {
+        fail("a note below the knee should stay clean", "crunch");
+    }
+    if (!(hard > 1.5f * clean))
+    {
+        fail("a hard note should crunch", "crunch");
+    }
+    if (!(rmsHard < 2.2f * rmsClean && rmsHard > 0.8f * rmsClean))
+    {
+        fail("crunch should stay roughly level-matched", "crunch");
+    }
+
+    // 2. heat carries over: one voice, a soft note after a hard one is crunchier than after a
+    //    soft one, and that crunch cools down
+    float after[3];
+    for (int k = 0; k < 3; ++k)
+    {
+        Part part(1);
+        crunchSetup(part, 1.0f, (k == 2) ? 0.0f : 1.0f);
+        part.noteOn(48, (k == 0) ? 70 : 127);
+        part.render(0.3f);
+        part.noteOff(48);
+        part.noteOn(55, 70);
+        part.render(1.0f);
+        after[k] = brightness(part.audio, 0.32f, 0.5f);
+        if (k == 1)
+        {
+            const float late = brightness(part.audio, 1.1f, 1.3f);
+            std::printf("soft note after a hard one: %.3f, 1 s later %.3f\n", after[k], late);
+            if (!(late < after[k]))
+            {
+                fail("inherited crunch should cool down", "crunch");
+            }
+            if (wavDir != nullptr)
+            {
+                writeWav((std::string(wavDir) + "/crunch_carry.wav").c_str(), part.audio);
+            }
+        }
+    }
+    std::printf("soft note after soft %.3f / after hard %.3f / after hard, Crunch Carry 0 %.3f\n",
+                after[0], after[1], after[2]);
+    if (!(after[1] > 1.2f * after[0]))
+    {
+        fail("the crunch of a hard note should carry into the next (single voice)", "crunch");
+    }
+    if (!(after[2] < 1.15f * after[0]))
+    {
+        fail("Crunch Carry 0 should not carry the crunch", "crunch");
+    }
+
+    // 3. Vel > Twang: hard notes ring longer
+    float ratio[2];
+    for (int k = 0; k < 2; ++k)
+    {
+        Part part(1);
+        part.set(WeaveId::kModel, 2.0f);
+        part.set(WeaveId::kTimbre, 0.4f);
+        part.set(WeaveId::kVelTwang, 1.0f);
+        part.noteOn(48, (k == 0) ? 40 : 127);
+        part.render(1.5f);
+        ratio[k] = measure(part.audio, kSrI, kSrI * 3 / 2).rms /
+                   std::max(measure(part.audio, kSrI / 20, kSrI / 5).rms, 1e-6f);
+    }
+    std::printf("Vel > Twang +100 %%: level after 1 s, vel 40 %.3f vs vel 127 %.3f\n", ratio[0], ratio[1]);
+    if (!(ratio[1] > 3.0f * ratio[0]))
+    {
+        fail("Vel > Twang should make hard notes ring longer", "twang");
+    }
+
+    // 4. Feedback: a held note sustains / swells, stays in tune, dies after release
+    for (float fb : { 0.5f, 0.85f })
+    {
+        Part part(1);
+        part.set(WeaveId::kModel, 2.0f);
+        part.set(WeaveId::kTimbre, 0.5f);
+        part.set(WeaveId::kFeedback, fb);
+        part.set(WeaveId::kCrunch, 0.5f);
+        part.noteOn(45, 100);
+        part.render(4.0f);
+        const float early = measure(part.audio, kSrI / 5, kSrI / 2).rms;
+        const float late = measure(part.audio, kSrI * 7 / 2, kSrI * 4).rms;
+        const float hz = estimatePitch(part.audio, kSrI * 3, kSrI / 2, midiHz(45));
+        const float cents = (hz > 0.0f) ? 1200.0f * std::log2(hz / midiHz(45)) : 9999.0f;
+        part.noteOff(45);
+        part.render(3.0f);
+        const Stats all = measure(part.audio, 0, part.audio.size());
+        std::printf("Feedback %3.0f %%: level 3.5 s / start %.2f, pitch %.1f ct, peak %.2f, %d voice(s) after release\n",
+                    fb * 100.0f, late / std::max(early, 1e-6f), cents, all.peak, part.activeVoices());
+        if (all.bad || all.peak > 1.3f)
+        {
+            fail("feedback runaway / too loud", "feedback");
+        }
+        if (!(late > 0.5f * early))
+        {
+            fail("feedback should sustain the held note", "feedback");
+        }
+        if (std::abs(cents) > 15.0f)
+        {
+            fail("sustained string should stay in tune", "feedback");
+        }
+        if (part.activeVoices() != 0)
+        {
+            fail("sustained note should die after release", "feedback");
+        }
+        if (wavDir != nullptr)
+        {
+            char path[512];
+            std::snprintf(path, sizeof(path), "%s/feedback_%02.0f.wav", wavDir, fb * 100.0f);
+            writeWav(path, part.audio);
+        }
+    }
+}
+
 void writeDemos(const char* dir)
 {
     using polysynth::kModelCount;
@@ -818,9 +1002,39 @@ void testPatches(const char* dir, const char* wavDir)
         part.noteOff(prev);
         part.render(1.0f);
 
+        const size_t softEnd = part.audio.size();
+        // the same phrase hit hard, then a soft note right after it (crunch carry-over)
+        prev = -1;
+        for (int note : { 48, 55, 52, 60 })
+        {
+            if (prev >= 0)
+            {
+                part.noteOff(prev);
+            }
+            part.noteOn(note, 127);
+            part.render(0.22f);
+            prev = note;
+        }
+        part.noteOff(prev);
+        part.noteOn(55, 64);
+        part.render(1.0f);
+        part.noteOff(55);
+        part.render(1.0f);
+
         const Stats s = measure(part.audio, 0, part.audio.size());
-        std::printf("%-26s %-14s %6.2f %6.3f\n", name.c_str(), polysynth::kModels[model].name,
+        std::printf("%-26s %-14s %6.2f %6.3f", name.c_str(), polysynth::kModels[model].name,
                     s.peak, s.rms);
+        if (g_values[static_cast<int>(WeaveId::kVelCrunch)] > 0.0f ||
+            g_values[static_cast<int>(WeaveId::kCrunch)] > 0.0f)
+        {
+            // density of the vel-100 phrase vs the vel-127 phrase vs the soft note after it
+            const float t0 = static_cast<float>(softEnd) / kSrI;
+            std::printf("   density v100 %.2f  v127 %.2f  soft after %.2f  hard rms %.3f",
+                        brightness(part.audio, 0.03f, 0.85f), brightness(part.audio, t0 + 0.03f, t0 + 0.85f),
+                        brightness(part.audio, t0 + 0.9f, t0 + 1.2f),
+                        measure(part.audio, softEnd, softEnd + static_cast<size_t>(0.88f * kSrI)).rms);
+        }
+        std::printf("\n");
         if (s.bad)
         {
             fail("NaN / runaway", name.c_str());
@@ -829,9 +1043,13 @@ void testPatches(const char* dir, const char* wavDir)
         {
             fail("patch is (nearly) silent", name.c_str());
         }
-        if (s.peak > 1.3f)
+        if (measure(part.audio, 0, softEnd).peak > 1.3f)
         {
             fail("patch is too loud", name.c_str());
+        }
+        if (s.peak > 1.6f)
+        {
+            fail("patch is too loud at velocity 127", name.c_str());
         }
         if (wavDir != nullptr)
         {
@@ -871,6 +1089,25 @@ int main(int argc, char** argv)
         return 1;
     }
 
+    if (argc >= 2 && std::strcmp(argv[1], "crunchprobe") == 0)
+    {
+        const int m = (argc >= 3) ? std::atoi(argv[2]) : 2;
+        std::printf("%s: Crunch -> rms (0.1-0.5 s), density, peak\n", polysynth::kModels[m].name);
+        for (float c : { 0.0f, 0.1f, 0.2f, 0.35f, 0.5f, 0.75f, 1.0f })
+        {
+            Part part(1);
+            part.set(WeaveId::kModel, static_cast<float>(m));
+            part.set(WeaveId::kTimbre, 0.7f);
+            part.set(WeaveId::kCrunch, c);
+            part.noteOn(48, 100);
+            part.render(0.6f);
+            const Stats s = measure(part.audio, kSrI / 10, kSrI / 2);
+            std::printf("  %.2f  rms %.3f  density %.3f  peak %.2f\n", c, s.rms,
+                        brightness(part.audio, 0.1f, 0.5f), measure(part.audio, 0, part.audio.size()).peak);
+        }
+        return 0;
+    }
+
     if (argc >= 3 && std::strcmp(argv[1], "probe") == 0)
     {
         const int m = std::atoi(argv[2]);
@@ -902,6 +1139,7 @@ int main(int argc, char** argv)
                 g_paramCount, sizeof(polysynth::WeaveVoice));
     testModels();
     testCarry(wavDir);
+    testCrunch(wavDir);
     if (wavDir != nullptr)
     {
         writeDemos(wavDir);
