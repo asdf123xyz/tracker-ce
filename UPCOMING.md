@@ -11,6 +11,7 @@
 1. **Loadable `.psyn` Synth Plugin SDK (Tracker+ & Tracker Mini)**
 	* **SD-Card Synth Plugins (`/System/Synths/*.psyn`)**: Synthesizer engines now load dynamically from `/System/Synths/*.psyn` on the microSD card without recompiling firmware. Developers can build custom C++20 or C synth engines with [`synth-plugin-sdk/`](synth-plugin-sdk/).
 	* **Sample-Based Synth Engines (`SampleSlot` & `4 MB` `SamplePool`)**: `.psyn` plugins can load `.wav` samples and wavetables from `/System/Synths/Samples/<ENGINE>/` or anywhere on the SD card into a shared `4 MB` SDRAM sample pool, alongside a `1,920 KB` plugin code arena.
+	* **`CHIP` Factory Patches**: Added 57 factory patches for the open-source `CHIP` engine under `/System/Synths/Patches/CHIP/` (leads, basses, keys & bells, pads, chord arps, drums, and effects across all 8 models), generated and checked offline via `make -C synth-plugin-sdk chip-presets`.
 	* **100% Open-Source Firmware Link**: Moved the `PolySynth` host, `PolyDSP`, and Master FX (`Delay`, `Reverb`) to MIT-licensed source compilation with zero precompiled `.a` libraries linked into the firmware (only the prebuilt factory `.psyn` binaries in `synth/prebuilt/` remain under [`synth/prebuilt/LICENSE-PROPRIETARY.txt`](synth/prebuilt/LICENSE-PROPRIETARY.txt)).
 	* See [`docs/custom_synth_sdk.md`](docs/custom_synth_sdk.md) and [`synth-plugin-sdk/README.md`](synth-plugin-sdk/README.md).
 
