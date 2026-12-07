@@ -102,8 +102,8 @@ $(BUILD_DIR)/OXIDE.psyn: $(BUILD_DIR)/OXIDE.elf $(SDK_DIR)/tools/psyn_builder.py
 		--code-name "OXIDE" \
 		--display-name "Oxide" \
 		--patch-folder "OXIDE" \
-		--type-id-wave 0 \
-		--type-id-play-tracker 0 \
+		--type-id-wave 100 \
+		--type-id-play-tracker 100 \
 		--default-voices 4 \
 		--max-voices 8 \
 		--output-channels 2 \
