@@ -398,7 +398,12 @@ void cPatternEditor::hideControlsUnderMiniMenu()
     int trackStart = trackerPattern.firstVisibleTrack + 1;
     int trackEnd = 3;
 
-    if (patternViewMode > 0)
+    if (visibleTrackColumns() > 8) // 16-track view
+    {
+        trackStart = 4;
+        trackEnd = 12;
+    }
+    else if (patternViewMode > 0)
     {
         trackStart = 2;
         trackEnd = 6;
@@ -997,9 +1002,11 @@ void cPatternEditor::onMaxTracksChanged(uint8_t maxTracks)
 }
 
 // focusowanie trackow na kursorze, jesli jest poza ekranem
+// 4 tracks with all parameters, 8 tracks with two parameters, 16 tracks with one parameter.
 uint8_t cPatternEditor::visibleTrackColumns()
 {
-    const int columnCounts = patternViewMode > 0 ? 8 : 4;
+    const int paramCount = __builtin_popcount(patternViewMode & 0x0F);
+    const int columnCounts = paramCount == 0 ? 4 : (paramCount == 1 ? 16 : 8);
     return std::min<int>(columnCounts, getProjectMaxTracks());
 }
 
@@ -2925,7 +2932,7 @@ static void functPattern(uint8_t state)
             PTE->patternTapTimer <= cPatternEditor::kPatternDoubleTapMs)
         {
             PTE->patternTapPending = false;
-            PTE->toggleEightTrackView();
+            PTE->toggleZoomedView();
         }
         else if (isTap)
         {
@@ -5151,7 +5158,7 @@ void cPatternEditor::setPatternViewMode(uint8_t param)
         PTE->patternViewMode |= (1 << (selectedParams[1] - 1));
 
     PTE->patternViewChanged = 1;
-    PTE->lastEightTrackViewMode = PTE->patternViewMode;
+    PTE->lastZoomedViewMode = PTE->patternViewMode;
     PTE->focusOnActual();
     display.setControlValue(PTE->patternControl, PTE->patternViewMode);
     display.refreshControl(PTE->patternControl);
@@ -5174,21 +5181,21 @@ void cPatternEditor::changePatternViewMode(uint8_t param)
     else
         return;
 
-    lastEightTrackViewMode = patternViewMode;
+    lastZoomedViewMode = patternViewMode;
     display.setControlValue(PTE->patternControl, PTE->patternViewMode);
     display.refreshControl(PTE->patternControl);
 }
 
-void cPatternEditor::toggleEightTrackView()
+void cPatternEditor::toggleZoomedView()
 {
     if (patternViewMode == 0)
     {
         patternViewMode =
-          lastEightTrackViewMode != 0 ? lastEightTrackViewMode : kDefaultEightTrackViewMode;
+          lastZoomedViewMode != 0 ? lastZoomedViewMode : kDefaultZoomedViewMode;
     }
     else
     {
-        lastEightTrackViewMode = patternViewMode;
+        lastZoomedViewMode = patternViewMode;
         patternViewMode = 0;
     }
 

@@ -170,6 +170,7 @@ class cTracker : public cDisplayControl
     uint32_t dimFx2Color;
 
     uint8_t stepHight;
+    uint8_t dashAdvance = 11; // advance of '-' placeholders, tighter in the 16-track view
 };
 
 #endif

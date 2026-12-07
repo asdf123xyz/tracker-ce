@@ -340,19 +340,19 @@ class cPatternEditor : public ModuleBase
 
     //-------------------------------------------------------
     // pojedyncze parametry / 8 trackow
-    uint8_t patternViewMode = 0; // przechowuje bitowo pokazywane parametry dla 8 trackow
+    uint8_t patternViewMode = 0; // bitmask of shown params: 1 -> 16 tracks, 2 -> 8 tracks
     uint8_t patternViewChanged = 0;
     uint8_t selectedParams[2];
     uint8_t patternButtonReleaseActive = 0;
 
-    // Note + instrument, the 8-track view restored by double-tapping Pattern
-    // until another 8-track view is used.
-    static constexpr uint8_t kDefaultEightTrackViewMode = (1 << EditNote) | (1 << EditInstr);
-    uint8_t lastEightTrackViewMode = kDefaultEightTrackViewMode;
+    // Zoomed-out view (16 tracks / 1 parameter or 8 tracks / 2 parameters) restored by
+    // double-tapping Pattern; note + instrument until another zoomed-out view is used.
+    static constexpr uint8_t kDefaultZoomedViewMode = (1 << EditNote) | (1 << EditInstr);
+    uint8_t lastZoomedViewMode = kDefaultZoomedViewMode;
 
     void setPatternViewMode(uint8_t param);
     void changePatternViewMode(uint8_t param);
-    void toggleEightTrackView();
+    void toggleZoomedView();
 
     //--------------------------------------------------------
     // Pattern button as a navigation modifier
