@@ -368,6 +368,7 @@ class cPatternEditor : public ModuleBase
     uint8_t visibleTrackColumns();
     void scrollVisibleTracks(int8_t delta);
     void jumpTracks(int8_t delta);
+    void jumpToTrackEdge(int8_t direction);
     void scrollTracksByEncoder(int16_t value);
     void pageSteps(int8_t direction);
 

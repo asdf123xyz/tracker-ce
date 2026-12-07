@@ -2310,7 +2310,7 @@ static void functUp()
     {
         // jump to the last tracks
         PTE->markPatternUsedAsModifier();
-        PTE->scrollVisibleTracks(strTrackerPattern::kTrackCount);
+        PTE->jumpToTrackEdge(1);
         return;
     }
 
@@ -2346,7 +2346,7 @@ static void functDown()
     {
         // jump to the first tracks
         PTE->markPatternUsedAsModifier();
-        PTE->scrollVisibleTracks(-strTrackerPattern::kTrackCount);
+        PTE->jumpToTrackEdge(-1);
         return;
     }
 
@@ -5226,6 +5226,23 @@ void cPatternEditor::scrollVisibleTracks(int8_t delta)
     showFxInfo();
     lightUpPadBoard();
     display.refreshControl(patternControl);
+}
+
+// Pattern + Up/Down: show the last (direction > 0) or first tracks. When every track is
+// already on screen (16-track view) the cursor jumps to the last/first track instead.
+void cPatternEditor::jumpToTrackEdge(int8_t direction)
+{
+    const int8_t delta = direction > 0 ? strTrackerPattern::kTrackCount
+                                       : -strTrackerPattern::kTrackCount;
+
+    if (visibleTrackColumns() >= getProjectMaxTracks())
+    {
+        jumpTracks(delta);
+    }
+    else
+    {
+        scrollVisibleTracks(delta);
+    }
 }
 
 // Move the cursor by delta tracks, stopping at the first/last track, and shift the view
