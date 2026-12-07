@@ -311,8 +311,13 @@ def encode_macro(name, bipolar, modifiers):
     return body
 
 
+# Saved projects find a patch's synth by this ID (instrumentTypeId, field 1). It must equal WEAVE's
+# --type-id-wave / --type-id-play-tracker in engines/weave.psyn.args and synth-ids.toml in retrakt.
+TYPE_ID = 101
+
+
 def encode_patch(values, macro_overrides=None):
-    out = b""
+    out = f_varint(1, TYPE_ID)
     for value in values:
         out += f_bytes(6, f_float(1, float(value), always=True))  # Param { optional value }
     for _ in range(4):
