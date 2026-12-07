@@ -10,16 +10,20 @@ All `.psyn` binaries target **ARMv7E-M (`Cortex-M7`), Thumb-2, VFPv5 hard-float*
 
 ```text
 synth-plugin-sdk/
-├── Makefile                    # Builds reference CHIP.psyn & OXIDE.psyn using arm-none-eabi-g++
+├── Makefile                    # Builds CHIP.psyn, OXIDE.psyn & DRONE.psyn using arm-none-eabi-g++
 ├── include/psyn/
 │   ├── psyn_plugin.h           # Pure C plugin ABI (PsynHeader, PsynHostApi, PsynPluginApi)
 │   └── psyn_cpp_bridge.h       # C++20 bridge (PSYN_REGISTER_CPP_VOICE) for PolySynth/sdk/
 ├── tools/
 │   ├── psyn_builder.py         # Relocatable ELF -> .psyn binary packager
+│   ├── drone_presets.py        # Generates the DRONE factory .patch bank (no firmware needed)
 │   └── psyn.ld                 # Linker script linked at 0x00000000 with --emit-relocs
 ├── engines/
 │   ├── chip.cpp                # Reference C++20 engine (CHIP / ChiptuneSynthVoice)
-│   └── oxide.cpp               # Reference sample-slot C++20 engine (OXIDE / OxideSynthVoice)
+│   ├── oxide.cpp               # Reference sample-slot C++20 engine (OXIDE / OxideSynthVoice)
+│   ├── drone.cpp               # Stereo generative drone / pad engine with post-FX (DRONE)
+│   ├── drone.psyn.args         # DRONE packaging options (psyn_builder.py)
+│   └── drone.mk                # make drone-presets
 └── examples/
     └── simple_sine.c           # Reference pure C engine (PSYN_PLUGIN_ENTRY example)
 ```
@@ -46,7 +50,7 @@ From `synth-plugin-sdk/` (or from the repository root via `make -C synth-plugin-
 make -C synth-plugin-sdk
 ```
 
-Output `.psyn` binaries are written to `build/` (`synth-plugin-sdk/build/CHIP.psyn` and `synth-plugin-sdk/build/OXIDE.psyn`).
+Output `.psyn` binaries are written to `build/` (`synth-plugin-sdk/build/CHIP.psyn`, `OXIDE.psyn` and `DRONE.psyn`).
 
 ### Adding an Engine
 

@@ -108,10 +108,10 @@ make mini       # -> build/TrackerMini_CE_1.0.0.ptf
 # Build reference .ptfx Sample Editor effects into editor-fx-sdk/build/System/Effects/:
 make ptfx
 
-# Build open-source .psyn synth (CHIP.psyn) and stage all factory + open-source .psyn plugins into build/System/Synths/:
+# Build open-source .psyn synths (CHIP.psyn, OXIDE.psyn, DRONE.psyn) and stage all factory + open-source .psyn plugins into build/System/Synths/:
 make psyn
 
-# Or compile only the synth-plugin-sdk reference plugin (CHIP.psyn -> synth-plugin-sdk/build/):
+# Or compile only the synth-plugin-sdk plugins (CHIP.psyn, OXIDE.psyn, DRONE.psyn -> synth-plugin-sdk/build/):
 make -C synth-plugin-sdk
 
 # Clean all build directories:
@@ -158,6 +158,7 @@ Full user and developer documentation is available in [`docs/`](docs/Home.md) an
 * **User Guides**:
   * [Custom Themes & Fonts](docs/custom_themes_and_fonts.md) + [Live Web Editor](https://polyend.github.io/tracker-theme-editor/) ([`polyend/tracker-theme-editor`](https://github.com/polyend/tracker-theme-editor))
   * [Wavetable Envelopes, LFOs & Step FX](docs/wavetable_envelopes.md)
+  * [DRONE Generative Drone & Pad Synth Engine](docs/drone_synth.md)
   * [File Manager & Built-In File Viewer](docs/info_viewer.md)
 * **Developer & Architecture Guides**:
   * [Firmware Memory Map, Budgets & Subsystem Limits](docs/memory_map.md)

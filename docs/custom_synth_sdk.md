@@ -16,13 +16,13 @@ The **Polyend Community Edition Synth Plugin SDK** ([`synth-plugin-sdk/`](../syn
 8. [Patch Metadata, Curves, Macros & UI Layout Reference](#8-patch-metadata-curves-macros--ui-layout-reference)
 9. [DSP Utilities & Value Formatters](#9-dsp-utilities--value-formatters)
 10. [Real-Time Audio, CPU & Memory Guidelines](#10-real-time-audio-cpu--memory-guidelines)
-11. [Reference Implementations (`chip.cpp`, `oxide.cpp` & `simple_sine.c`)](#11-reference-implementations-chipcpp-oxidecpp--simple_sinec)
+11. [Reference Implementations (`chip.cpp`, `oxide.cpp`, `drone.cpp` & `simple_sine.c`)](#11-reference-implementations-chipcpp-oxidecpp-dronecpp--simple_sinec)
 
 ---
 
 ## 1. Architecture Overview (`PsynLoader` & `/System/Synths/*.psyn`)
 
-All synthesizer engines in `tracker-ce` (built-in factory engines `ACD`, `FAT`, `VAP`, `WTFM`, `PERC`, `DIRT`, the open-source reference engine `CHIP`, as well as any third-party community engine) are distributed and loaded dynamically as standalone **`.psyn`** plugins on the SD card:
+All synthesizer engines in `tracker-ce` (built-in factory engines `ACD`, `FAT`, `VAP`, `WTFM`, `PERC`, `DIRT`, the open-source engines `CHIP` and [`DRONE`](drone_synth.md), as well as any third-party community engine) are distributed and loaded dynamically as standalone **`.psyn`** plugins on the SD card:
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -405,9 +405,9 @@ The Tracker Patch Editor displays a **2x6 grid of tiles**: the **top 6 tiles** c
 
 ---
 
-## 11. Reference Implementations (`chip.cpp`, `oxide.cpp` & `simple_sine.c`)
+## 11. Reference Implementations (`chip.cpp`, `oxide.cpp`, `drone.cpp` & `simple_sine.c`)
 
-Study all three reference plugins included in `synth-plugin-sdk/`:
+Study the reference plugins included in `synth-plugin-sdk/`:
 
 * **C++20 Production Example (`CHIP`)**: [`synth-plugin-sdk/engines/chip.cpp`](../synth-plugin-sdk/engines/chip.cpp)
   * Uses `sdk::CustomSynthVoice<ChiptuneSynthVoice, ChipParamId>` and exports via `PSYN_REGISTER_CPP_VOICE(polysynth::ChiptuneSynthVoice)`.
@@ -415,5 +415,9 @@ Study all three reference plugins included in `synth-plugin-sdk/`:
 * **C++20 Sample-Slot & Nonlinear DSP Example (`OXIDE`)**: [`synth-plugin-sdk/engines/oxide.cpp`](../synth-plugin-sdk/engines/oxide.cpp)
   * Packaged with `--has-sample-slots 1` (`synth-plugin-sdk/build/OXIDE.psyn`, installable to `/Synths/OXIDE.psyn` or `/System/Synths/OXIDE.psyn` with user `.wav` samples placed in `/System/Synths/Samples/OXIDE/`).
   * Demonstrates `metadata.sampleSlots` (`Tape Sample`) with safe bounds checking and an internal dark-pad fallback when unloaded, division-free 4-point Hermite fractional sample interpolation with dual-rate tape Wow & Flutter and Glide, pre-filter `Sub / Ring` and `Pre-Noise`, nonlinear Tape Bias slew-rate limiting + asymmetric preamp saturation, a ZDF Sallen-Key LP/BP morphable filter with diode feedback clipping, `Key Track`, and `Rail Sag`, independent inverse-envelope `Tape Dust` and `Bit / SR Crush` stages, and full Amp & Filter ADSR envelopes across 6 Tracker pages.
+* **C++20 Stereo + Post-FX Example (`DRONE`)**: [`synth-plugin-sdk/engines/drone.cpp`](../synth-plugin-sdk/engines/drone.cpp) (user guide: [`docs/drone_synth.md`](drone_synth.md))
+  * Stereo voice (`OutputChannels::kStereo`, `--output-channels 2`) with a shared chorus / reverb in `renderPostProcessAudio()`, whose buffers are allocated only by voice 0 (`explicit DroneSynthVoice(int voiceIdx)`), because the host post-processes on the first voice of a part.
+  * Uses a fixed type ID (`--type-id-wave 200 --type-id-play-tracker 200`) so that adding it does not renumber engines with runtime-assigned IDs, plus `randomizePatch()` and a `Hold` parameter that keeps voices active after note off.
+  * Ships a factory patch bank generated without the firmware by [`synth-plugin-sdk/tools/drone_presets.py`](../synth-plugin-sdk/tools/drone_presets.py), which writes the `.patch` wire format ([`synth/source/patch/Patch.proto`](../synth/source/patch/Patch.proto)) directly: a starting point for shipping patches with your own engine.
 * **Pure C ABI Example (`Simple Sine`)**: [`synth-plugin-sdk/examples/simple_sine.c`](../synth-plugin-sdk/examples/simple_sine.c)
   * Demonstrates raw `PsynPluginApi`, `PsynHostApi` callbacks, and `psyn_plugin_entry()` without C++ runtime dependencies.
