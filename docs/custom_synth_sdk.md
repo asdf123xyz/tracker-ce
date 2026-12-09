@@ -206,7 +206,7 @@ PSYN_REGISTER_CPP_VOICE(polysynth::MySynthVoice);
 Compile with `arm-none-eabi-g++` targeting Cortex-M7 hard-float with relocations (`-mcpu=cortex-m7 -mthumb -mfloat-abi=hard -mfpu=fpv5-sp-d16 -mword-relocations -Wl,--emit-relocs -T synth-plugin-sdk/tools/psyn.ld`), then pack with [`synth-plugin-sdk/tools/psyn_builder.py`](../synth-plugin-sdk/tools/psyn_builder.py):
 
 ```bash
-# Quick test build of the bundled reference engine (CHIP.psyn -> synth-plugin-sdk/build/CHIP.psyn):
+# Quick test build of the bundled open-source engines (CHIP.psyn, WEAVE.psyn -> synth-plugin-sdk/build/):
 make -C synth-plugin-sdk
 
 # Or bundle all factory + open-source .psyn engines into build/Synths/:
@@ -415,5 +415,8 @@ Study all three reference plugins included in `synth-plugin-sdk/`:
 * **C++20 Sample-Slot & Nonlinear DSP Example (`OXIDE`)**: [`synth-plugin-sdk/engines/oxide.cpp`](../synth-plugin-sdk/engines/oxide.cpp)
   * Packaged with `--has-sample-slots 1` (`synth-plugin-sdk/build/OXIDE.psyn`, installable to `/Synths/OXIDE.psyn` or `/System/Synths/OXIDE.psyn` with user `.wav` samples placed in `/System/Synths/Samples/OXIDE/`).
   * Demonstrates `metadata.sampleSlots` (`Tape Sample`) with safe bounds checking and an internal dark-pad fallback when unloaded, division-free 4-point Hermite fractional sample interpolation with dual-rate tape Wow & Flutter and Glide, pre-filter `Sub / Ring` and `Pre-Noise`, nonlinear Tape Bias slew-rate limiting + asymmetric preamp saturation, a ZDF Sallen-Key LP/BP morphable filter with diode feedback clipping, `Key Track`, and `Rail Sag`, independent inverse-envelope `Tape Dust` and `Bit / SR Crush` stages, and full Amp & Filter ADSR envelopes across 6 Tracker pages.
+* **Larger C++20 Engine (`WEAVE`)**: [`synth-plugin-sdk/engines/weave.cpp`](../synth-plugin-sdk/engines/weave.cpp) ([user guide](../synth-plugin-sdk/engines/weave/README.md))
+  * A 60-model macro oscillator (`Model` / `Timbre` / `Color`, 19 plucked-string and mallet models) split over several headers.
+  * Shows state shared between voices of one part (a ringing note is handed to the voice that plays the next note: `Carry`, `Carry Mode`), a parameter used as a trigger from the pattern's macro FX (`Strike` on Macro 1), `tickIdle()` / idle sleep, `randomizePatch()`, and an offline host test (`make -C synth-plugin-sdk weave-test`).
 * **Pure C ABI Example (`Simple Sine`)**: [`synth-plugin-sdk/examples/simple_sine.c`](../synth-plugin-sdk/examples/simple_sine.c)
   * Demonstrates raw `PsynPluginApi`, `PsynHostApi` callbacks, and `psyn_plugin_entry()` without C++ runtime dependencies.
